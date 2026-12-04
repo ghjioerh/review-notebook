@@ -1,16 +1,34 @@
 import re
 from dataclasses import dataclass
-from random import choice
+from random import sample, shuffle
 from unicodedata import normalize
 
-from .models import DailyKanji, KanjiWord
+from django.core import signing
+
+from .kana import READING_SEPARATOR, display_reading, to_hiragana
+from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
-SOURCES = {"daily": DailyKanji, "broadcast": KanjiWord}
-SCOPES = (("all", "전체"), ("daily", "데일리 한자"), ("broadcast", "방송 한자 단어"))
-ANSWER_SEPARATOR = re.compile(r"[,、;/|\n]+")
+SOURCES = {"daily": DailyKanji, "broadcast": KanjiWord, "example": DailyKanjiExample}
+SCOPES = (("all", "전체"), ("daily", "데일리 한자"), ("broadcast", "단어장"), ("example", "예제 단어"))
 PARENTHESES = re.compile(r"\(([^()]*)\)")
-KATAKANA_TO_HIRAGANA = str.maketrans({chr(code): chr(code - 0x60) for code in range(0x30A1, 0x30F7)})
+QUIZ_SALT = "study.kanji-quiz-options"
+ROUND_SALT = "study.kanji-quiz-round"
+DEFAULT_QUESTION_COUNT = 5
+MAX_QUESTION_COUNT = 100
+SOURCE_FIELDS = {
+    "daily": {"meaning": "korean_reading", "on_reading": "japanese_on_reading", "reading": "japanese_reading"},
+    "broadcast": {"meaning": "meaning", "reading": "reading"},
+    "example": {"meaning": "meaning", "reading": "reading"},
+}
+FALLBACK_OPTIONS = {
+    "meaning": ("길", "강가", "시간", "약속", "친구", "여행", "가게", "음식", "창문", "우산", "바다", "계절"),
+    "korean_reading": ("물 수", "불 화", "사람 인", "나무 목", "하늘 천", "땅 지", "실 사", "손 수"),
+    "on_reading": ("こう", "せい", "しん", "とう", "かい", "けい", "しょう", "りょく", "ぶん", "しゅう"),
+    "kun_reading": ("みず", "そら", "ひと", "かわ", "ほし", "つき", "たかい", "はな", "うごく", "おもう"),
+    "reading": ("みち", "あした", "おなじ", "とざん", "じかん", "ふね", "おおきい", "まど", "ほんとう", "ちかく"),
+    "hangul_reading": ("미치", "아시타", "오나지", "토잔", "지칸", "후네", "오오키이", "마도", "혼토오", "치카쿠"),
+}
 
 
 @dataclass(frozen=True)
@@ -23,9 +41,51 @@ class Card:
     example: str
     on_reading: str = ""
 
+    @property
+    def reading_label(self):
+        return {"daily": "일본어 훈독", "example": "히라가나 발음"}.get(self.source, "일본어 발음")
+
+
+@dataclass(frozen=True)
+class QuizRound:
+    scope: str
+    keys: list[str]
+    index: int = 0
+
+    @property
+    def current(self):
+        return self.keys[self.index]
+
+    @property
+    def number(self):
+        return self.index + 1
+
+    @property
+    def total(self):
+        return len(self.keys)
+
+    def token(self, *, advance=False):
+        return signing.dumps(
+            {"scope": self.scope, "keys": self.keys, "index": self.index + int(advance)},
+            salt=ROUND_SALT, compress=True,
+        )
+
 
 def quiz_scope(value):
     return value if value in SOURCES else "all"
+
+
+def question_count(value):
+    if re.fullmatch(r"[0-9]{1,3}", value) and 1 <= int(value) <= MAX_QUESTION_COUNT:
+        return int(value)
+    return DEFAULT_QUESTION_COUNT
+
+
+def restore_round(token):
+    try:
+        return QuizRound(**signing.loads(token, salt=ROUND_SALT))
+    except signing.BadSignature:
+        return None
 
 
 def get_card(key, scope):
@@ -42,34 +102,36 @@ def get_card(key, scope):
         )
     if isinstance(entry, KanjiWord):
         return Card(key, source, entry.word, entry.meaning, entry.reading, entry.example)
+    if isinstance(entry, DailyKanjiExample):
+        return Card(key, source, entry.word, meaning=entry.meaning, reading=entry.reading, example="")
     return None
 
 
-def choose_card(scope, previous):
+def start_round(scope, count):
     keys = [
         f"{source}:{pk}"
         for source, model in SOURCES.items() if scope in {"all", source}
         for pk in model.objects.order_by().values_list("pk", flat=True)
     ]
-    if len(keys) > 1 and previous in keys:
-        keys.remove(previous)
-    while keys:
-        key = choice(keys)
-        card = get_card(key, scope)
-        if card is not None:
-            return card
-        keys.remove(key)
-    return None
+    if not keys:
+        return None
+    order = []
+    while len(order) < count:
+        shuffle(keys)
+        if order and len(keys) > 1 and order[-1] == keys[0]:
+            keys[0], keys[1] = keys[1], keys[0]
+        order.extend(keys[:count - len(order)])
+    return QuizRound(scope, order)
 
 
 def normalized_answer(text):
-    text = normalize("NFKC", text).casefold().translate(KATAKANA_TO_HIRAGANA)
+    text = to_hiragana(text).casefold()
     return "".join(text.split()).strip(".!?。！？")
 
 
 def acceptable_answers(text, *, accept_parentheses=False, accept_korean_meaning=False):
     variants = set()
-    for phrase in ANSWER_SEPARATOR.split(normalize("NFKC", text)):
+    for phrase in READING_SEPARATOR.split(normalize("NFKC", text)):
         variants.add(phrase)
         if accept_parentheses:
             variants.update(PARENTHESES.findall(phrase))
@@ -82,20 +144,80 @@ def acceptable_answers(text, *, accept_parentheses=False, accept_korean_meaning=
     return {answer for phrase in variants if (answer := normalized_answer(phrase))}
 
 
-def grade(card, values):
-    daily = card.source == "daily"
-    fields = [("meaning", "한국어 뜻", card.meaning)]
+def answer_fields(card):
+    if card is None:
+        return []
+    fields = [("meaning", "한국어 뜻", card.meaning)] if card.meaning else []
     if card.on_reading:
         fields.append(("on_reading", "일본어 음독", card.on_reading))
-    fields.append(("reading", "일본어 훈독" if daily else "일본어 발음", card.reading))
-    results = []
-    for key, label, expected in fields:
-        answer = values.get(key, "")
-        variants = acceptable_answers(
-            expected, accept_parentheses=(key != "meaning"), accept_korean_meaning=(daily and key == "meaning"),
+    fields.append(("reading", card.reading_label, card.reading))
+    return fields
+
+
+def displayed_answer(card, field, value):
+    return display_reading(value) if field != "meaning" else value
+
+
+def question_options(card):
+    model = SOURCES[card.source]
+    daily = card.source == "daily"
+    options = {}
+    for field, _, expected in answer_fields(card):
+        expected_display = displayed_answer(card, field, expected)
+        matching = {"accept_parentheses": field != "meaning", "accept_korean_meaning": daily and field == "meaning"}
+        seen = acceptable_answers(expected, **matching) | acceptable_answers(expected_display, **matching)
+        labels = [expected_display]
+        column = SOURCE_FIELDS[card.source][field]
+        prompt_column = "character" if daily else "word"
+        candidates = (
+            model.objects.exclude(**{prompt_column: card.prompt}).exclude(**{column: ""})
+            .order_by("?").values_list(column, flat=True)[:24]
         )
-        results.append({
+        fallback_kind = {"korean_reading": "korean_reading", "japanese_reading": "kun_reading"}
+        fallback_key = fallback_kind.get(column, field)
+        if fallback_key in {"reading", "kun_reading", "on_reading"} and re.fullmatch(r"[가-힣 ,;/]+", expected_display):
+            fallback_key = "hangul_reading"
+        fallback = FALLBACK_OPTIONS[fallback_key]
+        for candidate in [*candidates, *sample(fallback, k=len(fallback))]:
+            label = displayed_answer(card, field, candidate)
+            variants = acceptable_answers(label, **matching)
+            if not variants or seen.intersection(variants):
+                continue
+            labels.append(label)
+            seen.update(variants)
+            if len(labels) == 4:
+                break
+        shuffle(labels)
+        options[field] = labels
+    return options
+
+
+def sign_options(card, options):
+    return signing.dumps({"key": card.key, "options": options}, salt=QUIZ_SALT, compress=True)
+
+
+def load_options(card, token):
+    try:
+        signed = signing.loads(token, salt=QUIZ_SALT)
+    except signing.BadSignature:
+        return None
+    if signed["key"] != card.key:
+        return None
+    options = signed["options"]
+    fields = answer_fields(card)
+    if set(options) != {field for field, _, _ in fields}:
+        return None
+    if not all(displayed_answer(card, field, expected) in options[field] for field, _, expected in fields):
+        return None
+    return options
+
+
+def grade(card, values):
+    return [
+        {
             "label": label, "answer": answer, "expected": expected,
-            "correct": normalized_answer(answer) in variants if answer else None,
-        })
-    return results
+            "correct": answer == expected if answer else None,
+        }
+        for field, label, raw in answer_fields(card)
+        for expected, answer in [(displayed_answer(card, field, raw), values.get(field, ""))]
+    ]

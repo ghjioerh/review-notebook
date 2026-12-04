@@ -3,6 +3,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator
 
+from .kana import HANGUL, display_reading
+
 
 class StudyEntry(models.Model):
     date = models.DateField("학습 날짜", default=timezone.localdate)
@@ -134,7 +136,7 @@ class BroadcastStudyNote(models.Model):
 class KanjiWord(StudyEntry):
     section_key = "kanji"
     word = models.CharField("한자 단어", max_length=100)
-    reading = models.CharField("한글 발음", max_length=120)
+    reading = models.CharField("히라가나 표기", max_length=120)
     meaning = models.CharField("한국어 뜻", max_length=200)
     example = models.TextField("짧은 예문", blank=True)
     broadcast = models.CharField("방송 이름", max_length=140, blank=True)
@@ -152,6 +154,14 @@ class KanjiWord(StudyEntry):
     @property
     def subtitle(self):
         return self.broadcast
+
+    @property
+    def reading_display(self):
+        return display_reading(self.reading)
+
+    @property
+    def reading_label(self):
+        return "기존 발음" if HANGUL.search(self.reading_display) else "히라가나 표기"
 
 
 class DailyKanji(models.Model):
@@ -172,3 +182,24 @@ class DailyKanji(models.Model):
 
     def __str__(self):
         return self.character
+
+    @property
+    def on_reading_display(self):
+        return display_reading(self.japanese_on_reading)
+
+    @property
+    def kun_reading_display(self):
+        return display_reading(self.japanese_reading)
+
+
+class DailyKanjiExample(models.Model):
+    kanji = models.ForeignKey(DailyKanji, on_delete=models.CASCADE, related_name="examples")
+    word = models.CharField("한자 단어", max_length=120)
+    reading = models.CharField("히라가나 표기", max_length=160)
+    meaning = models.CharField("한국어 뜻", max_length=200)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.word

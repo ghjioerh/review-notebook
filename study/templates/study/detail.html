@@ -4,7 +4,13 @@
 <a class="back-link" href="{% url 'study:list' section.key %}">{{ section.label }} 목록</a>
 <header class="page-header detail-header">
   <div>
-    <h1 {% if section.key == 'kanji' %}lang="ja"{% endif %}>{{ entry.heading }}</h1>
+    {% if section.key == 'kanji' %}
+    <h1 lang="ja">{% for glyph, kanji_pk in word_characters %}{% if kanji_pk %}<a class="word-character-link" href="{% url 'study:daily_kanji:detail' kanji_pk %}">{{ glyph }}</a>{% else %}{{ glyph }}{% endif %}{% endfor %}</h1>
+    <p class="word-reading"><span class="visually-hidden">{{ entry.reading_label }} </span><span{% if entry.reading_label == '히라가나 표기' %} lang="ja"{% endif %}>{{ entry.reading_display }}</span></p>
+    <p class="word-meaning"><span class="visually-hidden">한국어 뜻 </span>{{ entry.meaning }}</p>
+    {% else %}
+    <h1>{{ entry.heading }}</h1>
+    {% endif %}
     <p><time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time>{% if entry.subtitle %} · {{ entry.subtitle }}{% endif %}</p>
   </div>
   {% include 'study/status.html' with entry=entry only %}
@@ -37,11 +43,9 @@
       {% include 'study/field.html' with label='핵심 개선점' content=entry.improvements only %}
     </details>
     {% endif %}
-  {% else %}
+  {% elif entry.example %}
     <details class="panel disclosure">
-      <summary>발음·뜻과 예문 보기</summary>
-      {% include 'study/field.html' with label='한글 발음' content=entry.reading only %}
-      {% include 'study/field.html' with label='한국어 뜻' content=entry.meaning only %}
+      <summary>예문 보기</summary>
       {% include 'study/field.html' with label='짧은 예문' content=entry.example only %}
     </details>
   {% endif %}

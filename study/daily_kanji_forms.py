@@ -3,7 +3,10 @@ from unicodedata import name, normalize
 from django import forms
 from django.utils import timezone
 
-from .models import DailyKanji
+from .forms import WORD_INPUT_FIELDS
+from .kana import clean_hiragana
+from .kanji_quiz import answer_fields
+from .models import DailyKanji, DailyKanjiExample
 
 
 class StudyDateForm(forms.Form):
@@ -16,24 +19,28 @@ class StudyDateForm(forms.Form):
 class DailyKanjiForm(forms.ModelForm):
     class Meta:
         model = DailyKanji
-        fields = ("character", "korean_reading", "japanese_on_reading", "japanese_reading", "example")
+        fields = ("character", "korean_reading", "japanese_on_reading", "japanese_reading")
         widgets = {
             "character": forms.TextInput(attrs={"placeholder": "山", "lang": "ja"}),
             "korean_reading": forms.TextInput(attrs={"placeholder": "뫼 산"}),
-            "japanese_on_reading": forms.TextInput(attrs={"placeholder": "さん, 산"}),
-            "japanese_reading": forms.TextInput(attrs={"placeholder": "やま, 야마"}),
-            "example": forms.TextInput(attrs={"placeholder": "山道 (야마미치) · 산길"}),
+            "japanese_on_reading": forms.TextInput(attrs={"placeholder": "さん", "lang": "ja"}),
+            "japanese_reading": forms.TextInput(attrs={"placeholder": "やま", "lang": "ja"}),
         }
         help_texts = {
             "korean_reading": "허용할 뜻을 추가하려면 쉼표로 나눠 적으세요.",
-            "japanese_on_reading": "예를 들어 さん, 산을 함께 저장하면 두 표기 모두 채점에 사용돼요.",
-            "japanese_reading": "예를 들어 やま, 야마를 함께 저장하면 두 표기 모두 채점에 사용돼요.",
+            "japanese_on_reading": "음독이 여러 개면 쉼표로 구분해 주세요.",
+            "japanese_reading": "훈독이 여러 개면 쉼표로 구분해 주세요.",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # The form validates Unicode code points, while HTML maxlength counts UTF-16 units.
         self.fields["character"].widget.attrs.pop("maxlength", None)
+        if self.instance.pk and not self.is_bound:
+            self.initial.update(
+                japanese_on_reading=self.instance.on_reading_display,
+                japanese_reading=self.instance.kun_reading_display,
+            )
 
     def clean_character(self):
         character = normalize("NFKC", self.cleaned_data["character"])
@@ -41,11 +48,57 @@ class DailyKanjiForm(forms.ModelForm):
             return character
         raise forms.ValidationError("山처럼 한자 한 글자를 입력해 주세요.")
 
+    def clean_japanese_on_reading(self):
+        return clean_hiragana(self.cleaned_data["japanese_on_reading"], multiple=True)
+
+    def clean_japanese_reading(self):
+        return clean_hiragana(self.cleaned_data["japanese_reading"], multiple=True)
+
 
 class DailyKanjiEditForm(DailyKanjiForm):
     class Meta(DailyKanjiForm.Meta):
         fields = ("date", *DailyKanjiForm.Meta.fields)
         widgets = {**DailyKanjiForm.Meta.widgets, "date": StudyDateForm.base_fields["date"].widget}
+
+
+class DailyKanjiSingleForm(DailyKanjiEditForm):
+    class Meta(DailyKanjiEditForm.Meta):
+        widgets = {
+            **DailyKanjiEditForm.Meta.widgets,
+            "japanese_on_reading": forms.Textarea(attrs={"rows": 3, "lang": "ja", "placeholder": "せい\nしょう"}),
+            "japanese_reading": forms.Textarea(attrs={"rows": 3, "lang": "ja", "placeholder": "いきる\nうまれる"}),
+        }
+        help_texts = {
+            **DailyKanjiForm.Meta.help_texts,
+            "japanese_on_reading": "여러 음독은 한 줄에 하나씩 적으세요.",
+            "japanese_reading": "여러 훈독은 한 줄에 하나씩 적으세요.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and not self.is_bound:
+            for name in ("japanese_on_reading", "japanese_reading"):
+                self.initial[name] = self.initial[name].replace(", ", "\n")
+
+
+class DailyKanjiExampleForm(forms.ModelForm):
+    class Meta:
+        model = DailyKanjiExample
+        fields = WORD_INPUT_FIELDS
+        labels = {"word": "일본어 단어"}
+        widgets = {
+            "word": forms.TextInput(attrs={"placeholder": "山道", "lang": "ja"}),
+            "reading": forms.TextInput(attrs={"placeholder": "やまみち", "lang": "ja"}),
+            "meaning": forms.TextInput(attrs={"placeholder": "산길"}),
+        }
+
+    def clean_reading(self):
+        return clean_hiragana(self.cleaned_data["reading"])
+
+
+DailyKanjiExampleFormSet = forms.formset_factory(
+    DailyKanjiExampleForm, extra=1, max_num=200, absolute_max=200, validate_max=True,
+)
 
 
 class DailyKanjiBatch(forms.BaseFormSet):
@@ -66,24 +119,21 @@ class DailyKanjiBatch(forms.BaseFormSet):
 
 DailyKanjiFormSet = forms.formset_factory(
     DailyKanjiForm, formset=DailyKanjiBatch, extra=DailyKanji.DAILY_GOAL,
-    max_num=DailyKanji.DAILY_GOAL, absolute_max=DailyKanji.DAILY_GOAL, validate_max=True,
+    max_num=200, absolute_max=200, validate_max=True,
 )
 
 
 class QuizAnswerForm(forms.Form):
-    meaning = forms.CharField(label="한국어 뜻", max_length=240, required=False)
-    on_reading = forms.CharField(label="일본어 음독", max_length=240, required=False)
-    reading = forms.CharField(label="일본어 발음", max_length=240, required=False)
-
-    def __init__(self, *args, card, **kwargs):
+    def __init__(self, *args, card, options, **kwargs):
         super().__init__(*args, **kwargs)
-        if card is None or not card.on_reading:
-            self.fields.pop("on_reading")
-        if card is not None and card.source == "daily":
-            self.fields["reading"].label = "일본어 훈독"
+        for field, label, _ in answer_fields(card):
+            self.fields[field] = forms.ChoiceField(
+                label=label, required=False, widget=forms.RadioSelect,
+                choices=[(answer, answer) for answer in options[field]],
+            )
 
     def clean(self):
         cleaned_data = super().clean()
         if not self.errors and not any(cleaned_data.values()):
-            raise forms.ValidationError("답변을 하나 이상 입력해 주세요.")
+            raise forms.ValidationError("보기를 하나 이상 골라 주세요.")
         return cleaned_data

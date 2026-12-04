@@ -5,6 +5,7 @@
 <form method="post" class="panel reading-column">
   {% csrf_token %}
   <p>{{ entry.date|date:'Y.m.d' }}에 학습한 ‘<span lang="ja">{{ entry.character }}</span>’ 기록을 삭제할까요?</p>
+  {% if entry.examples.exists or entry.example %}<p class="help">이 한자의 예제 단어도 함께 삭제됩니다.</p>{% endif %}
   <div class="detail-actions">
     <button class="button danger" type="submit">삭제</button>
     <a class="button secondary" href="{% url 'study:daily_kanji:edit' entry.pk %}">취소</a>

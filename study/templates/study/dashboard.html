@@ -13,7 +13,7 @@
       <a href="{% url 'study:list' item.section.key %}"><strong>{{ item.total }}</strong> 전체</a>
       <a href="{% url 'study:list' item.section.key %}?status=pending"><strong>{{ item.pending }}</strong> 복습 필요</a>
     </div>
-    <a class="button secondary" href="{% url 'study:create' item.section.key %}">기록 추가<span class="visually-hidden"> · {{ item.section.label }}</span></a>
+    <a class="button secondary" href="{% url 'study:create' item.section.key %}">{% if item.section.key == 'kanji' %}단어 등록{% else %}기록 추가{% endif %}<span class="visually-hidden"> · {{ item.section.label }}</span></a>
   </article>
   {% endfor %}
   <article class="subject subject-broadcasts">

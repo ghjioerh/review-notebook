@@ -1,6 +1,10 @@
 from django import forms
 
+from .kana import clean_hiragana
 from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion
+
+
+WORD_INPUT_FIELDS = ("word", "reading", "meaning")
 
 
 class StudyForm(forms.ModelForm):
@@ -36,14 +40,41 @@ class SpeakingForm(StudyForm):
 
 
 class KanjiForm(StudyForm):
+    core_fields = WORD_INPUT_FIELDS
+
     class Meta(StudyForm.Meta):
         model = KanjiWord
-        fields = ("word", "date", "reading", "meaning", "example", "broadcast", "broadcast_records", "notes", "source_url")
-        help_texts = {"broadcast_records": "같은 단어를 여러 방송에 연결하려면 Ctrl(Windows) 또는 Command(Mac)를 누르고 선택하세요."}
+        fields = (*WORD_INPUT_FIELDS, "date", "example", "broadcast", "broadcast_records", "notes", "source_url")
+        labels = {"word": "일본어 단어"}
+        widgets = {
+            **StudyForm.Meta.widgets,
+            "word": forms.TextInput(attrs={"placeholder": "機会", "lang": "ja"}),
+            "meaning": forms.TextInput(attrs={"placeholder": "기회"}),
+            "reading": forms.TextInput(attrs={"placeholder": "きかい", "lang": "ja"}),
+        }
+        help_texts = {
+            "word": "한자, 히라가나, 가타카나 표기를 그대로 입력하세요.",
+            "broadcast_records": "같은 단어를 여러 방송에 연결하려면 Ctrl(Windows) 또는 Command(Mac)를 누르고 선택하세요.",
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["broadcast_records"].queryset = Broadcast.objects.defer("transcript", "chat_log")
+        self.fields["date"].required = False
+        if self.instance.pk and not self.is_bound:
+            self.initial["reading"] = self.instance.reading_display
+
+    def clean_date(self):
+        return self.cleaned_data["date"] or self.instance.date
+
+    def clean_reading(self):
+        reading = self.cleaned_data["reading"]
+        try:
+            return clean_hiragana(reading)
+        except forms.ValidationError:
+            if self.instance.pk and reading == self.instance.reading:
+                return reading
+            raise
 
     def duplicates(self):
         keys = ("word", "reading", "meaning")

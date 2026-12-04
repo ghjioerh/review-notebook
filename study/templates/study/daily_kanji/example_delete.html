@@ -1,0 +1,13 @@
+{% extends 'study/base.html' %}
+{% block title %}예제 단어 삭제 · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>예제 단어 삭제</h1></div></header>
+<form method="post" class="panel reading-column">
+  {% csrf_token %}
+  <p>예제 단어 ‘<span lang="ja">{{ example.word }}</span>’를 삭제할까요?</p>
+  <div class="detail-actions">
+    <button class="button danger" type="submit">삭제</button>
+    <a class="button secondary" href="{% url 'study:daily_kanji:detail' entry.pk %}#examples">취소</a>
+  </div>
+</form>
+{% endblock %}

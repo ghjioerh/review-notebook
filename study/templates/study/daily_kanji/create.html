@@ -1,34 +1,38 @@
 {% extends 'study/base.html' %}
+{% load static %}
 {% block title %}한자 기록 추가 · 복습 노트{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
-<header class="page-header">
-  <div><h1>한자 기록 추가</h1><p>한 번에 최대 {{ goal }}자까지 기록할 수 있어요.</p></div>
-</header>
+<header class="page-header"><div><h1>한자 기록 추가</h1></div></header>
 <form method="post" class="panel editor daily-batch">
   {% csrf_token %}
   {{ formset.management_form }}
-  <div class="batch-date"><label for="{{ date_form.date.id_for_label }}">학습 날짜</label>{{ date_form.date }}{{ date_form.date.errors }}</div>
-  <p class="help">한국어 훈음과 일본어 음독·훈독을 모두 입력하세요. 가나와 한글 등 여러 표기는 쉼표로 나눠 적으세요.</p>
-  {{ formset.non_form_errors }}
-  {% for form in formset %}
-  <fieldset class="batch-row">
-    <legend class="visually-hidden">{{ forloop.counter }}번째 한자</legend>
-    {{ form.non_field_errors }}
-    <div class="batch-fields">
-      {% for field in form %}
-      <div>
-        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == 'example' %} <span class="required">(선택)</span>{% endif %}</label>
-        {{ field }}{{ field.errors }}
-        {% if field.help_text %}<span class="visually-hidden" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+  <div class="batch-form-top">
+    <div class="batch-date"><label for="{{ date_form.date.id_for_label }}">학습 날짜</label>{{ date_form.date }}{{ date_form.date.errors }}</div>
+    <div class="batch-controls" id="batch-controls" hidden>
+      <div class="batch-control-row">
+        <div><label for="batch-count">전체 입력 칸 수</label><input id="batch-count" type="number" inputmode="numeric" min="1" max="{{ formset.max_num }}" value="{{ formset.total_form_count }}"></div>
+        <button class="button secondary" id="batch-apply-count" type="button">칸 수 적용</button>
+        <button class="button secondary batch-step" id="batch-remove-one" type="button" aria-label="마지막 입력 칸 한 개 줄이기" disabled>−</button>
+        <button class="button secondary batch-step" id="batch-add-one" type="button" aria-label="입력 칸 한 개 추가">+</button>
       </div>
-      {% endfor %}
+      <p class="help" id="batch-status" role="status"></p>
     </div>
-  </fieldset>
-  {% endfor %}
+  </div>
+  <p class="help">한국어 훈음과 일본어 음독·훈독을 모두 입력하세요. 일본어 읽기는 히라가나로 적고, 여러 개면 쉼표로 나눠 적으세요.</p>
+  {{ formset.non_form_errors }}
+  <div id="batch-rows">
+    {% for form in formset %}
+    {% include 'study/daily_kanji/batch_row.html' with form=form row_number=forloop.counter only %}
+    {% endfor %}
+  </div>
+  <template id="batch-row-template">
+    {% include 'study/daily_kanji/batch_row.html' with form=formset.empty_form row_number='__row_number__' only %}
+  </template>
   <div class="detail-actions">
     <button class="button primary" type="submit">저장</button>
     <a class="button secondary" href="{% url 'study:daily_kanji:list' %}">취소</a>
   </div>
 </form>
+<script defer src="{% static 'study/daily-kanji-batch.js' %}?v=2"></script>
 {% endblock %}

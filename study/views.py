@@ -1,4 +1,6 @@
+import re
 from dataclasses import dataclass
+from unicodedata import normalize
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -31,7 +33,7 @@ SECTIONS = {
                 ("title", "prompt", "level", "choices_text", "my_answer", "correct_answer", "explanation", "script", "notes")),
         Section("speaking", "토익스피킹", "EN", "IH 연습 문제와 내 답변, 교정 내용", SpeakingQuestion, SpeakingForm,
                 ("title", "prompt", "my_answer", "feedback", "sample_answer", "improvements", "notes")),
-        Section("kanji", "방송 한자", "字", "방송에서 익힌 단어와 짧은 예문", KanjiWord, KanjiForm,
+        Section("kanji", "단어장", "字", "직접 등록한 단어와 방송에서 익힌 단어", KanjiWord, KanjiForm,
                 ("word", "reading", "meaning", "example", "broadcast", "notes")),
     )
 }
@@ -79,6 +81,21 @@ def entries(request, section_key):
     })
 
 
+def word_character_links(word):
+    # Keep an ideograph and its optional variation selector together on screen.
+    glyphs = re.findall(r".[\ufe00-\ufe0f\U000e0100-\U000e01ef]*", word, flags=re.DOTALL)
+    characters = [normalize("NFKC", glyph[0]) for glyph in glyphs]
+    records = (
+        DailyKanji.objects.filter(character__in=set(characters))
+        .order_by("character", "-date", "-pk")
+        .values_list("character", "pk")
+    )
+    latest = {}
+    for character, pk in records:
+        latest.setdefault(character, pk)
+    return [(glyph, latest.get(character)) for glyph, character in zip(glyphs, characters)]
+
+
 @require_GET
 def detail(request, section_key, pk):
     section = get_section(section_key)
@@ -86,6 +103,7 @@ def detail(request, section_key, pk):
     context = {"section": section, "entry": entry}
     if isinstance(entry, KanjiWord):
         context["linked_broadcasts"] = entry.broadcast_records.defer("transcript", "chat_log")
+        context["word_characters"] = word_character_links(entry.word)
     return render(request, "study/detail.html", context)
 
 
@@ -108,7 +126,16 @@ def edit_entry(request, section_key, pk=None):
         else:
             messages.success(request, "학습 기록을 저장했어요.")
             return redirect(saved)
-    return render(request, "study/form.html", {"section": section, "form": form, "entry": entry})
+    context = {"section": section, "form": form, "entry": entry}
+    if isinstance(form, KanjiForm):
+        core = [form[name] for name in form.core_fields]
+        extra = [field for field in form if field.name not in form.core_fields]
+        context.update(
+            core_fields=core, extra_fields=extra,
+            extra_open=bool(request.GET.get("broadcast")) or any(field.errors for field in extra),
+        )
+        return render(request, "study/word_form.html", context)
+    return render(request, "study/form.html", context)
 
 
 @require_POST

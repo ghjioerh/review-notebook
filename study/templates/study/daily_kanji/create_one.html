@@ -1,0 +1,32 @@
+{% extends 'study/base.html' %}
+{% load static %}
+{% block title %}한자 개별 등록 · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
+<header class="page-header"><div><h1>한자 개별 등록</h1></div></header>
+<form method="post" class="panel editor reading-column single-kanji-form">
+  {% csrf_token %}
+  {% include 'study/form_fields.html' with form=form only %}
+  <section class="entry-extra" aria-labelledby="example-title">
+    <div class="section-header">
+      <h2 id="example-title">예제 단어 <span class="required">(선택)</span></h2>
+      <button type="button" class="button secondary" id="single-example-add" data-max="{{ example_forms.max_num }}" aria-controls="single-example-rows" hidden>예제 단어 추가</button>
+    </div>
+    {{ example_forms.management_form }}
+    {{ example_forms.non_form_errors }}
+    <div id="single-example-rows">
+      {% for example_form in example_forms %}
+      {% include 'study/daily_kanji/example_row.html' with form=example_form row_number=forloop.counter only %}
+      {% endfor %}
+    </div>
+    <template id="single-example-template">
+      {% include 'study/daily_kanji/example_row.html' with form=example_forms.empty_form row_number='__row_number__' only %}
+    </template>
+  </section>
+  <div class="detail-actions">
+    <button class="button primary" type="submit">저장</button>
+    <a class="button secondary" href="{% url 'study:daily_kanji:list' %}">취소</a>
+  </div>
+</form>
+<script defer src="{% static 'study/single-kanji-examples.js' %}"></script>
+{% endblock %}

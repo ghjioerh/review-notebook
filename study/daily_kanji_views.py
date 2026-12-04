@@ -2,16 +2,22 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .daily_kanji_forms import DailyKanjiEditForm, DailyKanjiFormSet, QuizAnswerForm, StudyDateForm
-from .kanji_quiz import SCOPES, choose_card, get_card, grade, quiz_scope
-from .models import DailyKanji
+from .daily_kanji_forms import (
+    DailyKanjiExampleForm, DailyKanjiExampleFormSet, DailyKanjiFormSet,
+    DailyKanjiSingleForm, QuizAnswerForm, StudyDateForm,
+)
+from .kanji_quiz import (
+    MAX_QUESTION_COUNT, SCOPES, get_card, grade, load_options, question_count,
+    question_options, quiz_scope, restore_round, sign_options, start_round,
+)
+from .models import DailyKanji, DailyKanjiExample
 
 
 @require_GET
@@ -27,8 +33,9 @@ def entries(request):
         records = records.filter(
             Q(character__icontains=query) | Q(korean_reading__icontains=query)
             | Q(japanese_on_reading__icontains=query) | Q(japanese_reading__icontains=query)
-            | Q(example__icontains=query),
-        )
+            | Q(example__icontains=query) | Q(examples__word__icontains=query)
+            | Q(examples__reading__icontains=query) | Q(examples__meaning__icontains=query),
+        ).distinct()
     return render(request, "study/daily_kanji/list.html", {
         "date_form": date_form, "selected_date": date,
         "query": query,
@@ -74,14 +81,42 @@ def create(request):
                 messages.success(request, f"한자 {len(records)}개를 저장했어요.")
                 return redirect(f"{reverse('study:daily_kanji:list')}?date={date.isoformat()}")
     return render(request, "study/daily_kanji/create.html", {
-        "date_form": date_form, "formset": formset, "goal": DailyKanji.DAILY_GOAL,
+        "date_form": date_form, "formset": formset,
     })
+
+
+@require_http_methods(["GET", "POST"])
+def create_one(request):
+    data = request.POST if request.method == "POST" else None
+    form = DailyKanjiSingleForm(data, initial={"date": request.GET.get("date") or timezone.localdate()})
+    examples = DailyKanjiExampleFormSet(data, prefix="examples")
+    if request.method == "POST":
+        entry_valid = form.is_valid()
+        examples_valid = examples.is_valid()
+        if entry_valid and examples_valid:
+            try:
+                with transaction.atomic():
+                    entry = form.save()
+                    DailyKanjiExample.objects.bulk_create([
+                        DailyKanjiExample(kanji=entry, **example.cleaned_data)
+                        for example in examples if example.cleaned_data
+                    ])
+            except IntegrityError:
+                if not DailyKanji.objects.filter(
+                    date=form.cleaned_data["date"], character=form.cleaned_data["character"],
+                ).exists():
+                    raise
+                form.add_error("character", "이 날짜에 이미 기록한 한자예요.")
+            else:
+                messages.success(request, "한자 기록을 저장했어요.")
+                return redirect("study:daily_kanji:detail", pk=entry.pk)
+    return render(request, "study/daily_kanji/create_one.html", {"form": form, "example_forms": examples})
 
 
 @require_http_methods(["GET", "POST"])
 def edit(request, pk):
     entry = get_object_or_404(DailyKanji, pk=pk)
-    form = DailyKanjiEditForm(request.POST if request.method == "POST" else None, instance=entry)
+    form = DailyKanjiSingleForm(request.POST if request.method == "POST" else None, instance=entry)
     if request.method == "POST" and form.is_valid():
         try:
             form.save()
@@ -107,25 +142,82 @@ def delete(request, pk):
 
 
 @require_http_methods(["GET", "POST"])
+def example_form(request, pk, example_pk=None):
+    entry = get_object_or_404(DailyKanji, pk=pk)
+    example = get_object_or_404(entry.examples, pk=example_pk) if example_pk is not None else None
+    form = DailyKanjiExampleForm(request.POST if request.method == "POST" else None, instance=example)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.kanji = entry
+        saved.save()
+        messages.success(request, "예제 단어를 저장했어요.")
+        if example is None and request.POST.get("action") == "add_another":
+            return redirect("study:daily_kanji:example_create", pk=entry.pk)
+        return redirect(f"{reverse('study:daily_kanji:detail', kwargs={'pk': entry.pk})}#examples")
+    return render(request, "study/daily_kanji/example_form.html", {
+        "entry": entry, "example": example, "form": form,
+    })
+
+
+@require_http_methods(["GET", "POST"])
+def example_delete(request, pk, example_pk):
+    entry = get_object_or_404(DailyKanji, pk=pk)
+    example = get_object_or_404(entry.examples, pk=example_pk)
+    if request.method == "POST":
+        example.delete()
+        messages.success(request, "예제 단어를 삭제했어요.")
+        return redirect(f"{reverse('study:daily_kanji:detail', kwargs={'pk': entry.pk})}#examples")
+    return render(request, "study/daily_kanji/example_delete.html", {"entry": entry, "example": example})
+
+
+@require_http_methods(["GET", "POST"])
 def test(request):
     scope = quiz_scope(request.GET.get("scope", "all"))
+    count = question_count(request.GET.get("count", ""))
     is_submission = request.method == "POST"
+    round_token = (request.POST if is_submission else request.GET).get("round", "")
+    quiz_round = restore_round(round_token) if round_token else None
+    if quiz_round is not None:
+        scope, count = quiz_round.scope, quiz_round.total
+    restart_query = urlencode({"scope": scope, "count": count})
+    test_url = reverse("study:daily_kanji:test")
+    restart_url = f"{test_url}?{restart_query}"
+    if quiz_round is None:
+        if is_submission or round_token:
+            messages.info(request, "테스트를 새로 시작했어요.")
+            return redirect(restart_url)
+        quiz_round = start_round(scope, count)
+    card = get_card(quiz_round.current, scope) if quiz_round else None
+    if quiz_round and card is None:
+        messages.info(request, "출제 범위의 기록이 바뀌어 테스트를 새로 시작했어요.")
+        return redirect(restart_url)
+
     if is_submission:
-        card = get_card(request.POST.get("question", ""), scope)
-        if card is None:
-            messages.info(request, "해당 문제를 찾을 수 없어 새 문제를 불러왔어요.")
-            return redirect(f"{reverse('study:daily_kanji:test')}?scope={scope}")
+        option_token = request.POST.get("options", "")
+        options = load_options(card, option_token)
+        if options is None:
+            messages.info(request, "문제나 보기를 다시 불러왔어요.")
+            return redirect(f"{test_url}?{urlencode({'round': round_token})}")
     else:
-        card = choose_card(scope, request.GET.get("previous", ""))
-    form = QuizAnswerForm(request.POST if is_submission else None, card=card)
+        options = question_options(card) if card else {}
+        option_token = sign_options(card, options) if card else ""
+        round_token = quiz_round.token() if quiz_round else ""
+    form = QuizAnswerForm(request.POST if is_submission else None, card=card, options=options)
     results = None
     if is_submission:
         if request.POST.get("action") == "reveal":
             results = grade(card, {})
         elif form.is_valid():
             results = grade(card, form.cleaned_data)
-    next_query = urlencode({"scope": scope, "previous": card.key}) if card else ""
+    next_query = ""
+    finished = bool(results and quiz_round.number == quiz_round.total)
+    if results and not finished:
+        next_query = urlencode({"round": quiz_round.token(advance=True)})
+    examples = DailyKanjiExample.objects.filter(kanji_id=card.key.split(":")[1]) if results and card.source == "daily" else ()
     return render(request, "study/daily_kanji/test.html", {
-        "card": card, "form": form, "results": results,
+        "card": card, "form": form, "results": results, "examples": examples,
         "scopes": SCOPES, "scope": scope, "next_query": next_query,
+        "count": count, "max_count": MAX_QUESTION_COUNT, "quiz_round": quiz_round,
+        "round_token": round_token, "finished": finished, "restart_url": restart_url,
+        "source_label": dict(SCOPES)[card.source] if card else "", "option_token": option_token,
     })

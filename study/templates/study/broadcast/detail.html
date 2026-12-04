@@ -53,7 +53,7 @@
       <ul class="entry-list">
         {% for entry in words %}
         <li class="entry-row">
-          <div class="entry-main"><a class="entry-title" href="{{ entry.get_absolute_url }}" lang="ja">{{ entry.word }}</a><span class="entry-meta">{{ entry.reading }} · {{ entry.meaning }}</span></div>
+          <div class="entry-main"><a class="entry-title" href="{{ entry.get_absolute_url }}" lang="ja">{{ entry.word }}</a><span class="entry-meta">{{ entry.reading_display }} · {{ entry.meaning }}</span></div>
           {% include 'study/status.html' with entry=entry only %}
         </li>
         {% endfor %}
@@ -62,7 +62,7 @@
       <p class="empty">이 방송에서 새로 배운 단어를 추가해 보세요.</p>
       {% endif %}
     {% endwith %}
-    <p class="help">이미 적어둔 단어는 <a href="{% url 'study:list' 'kanji' %}">방송 한자</a>의 수정 화면에서 이 방송에 연결할 수 있어요.</p>
+    <p class="help">이미 적어둔 단어는 <a href="{% url 'study:list' 'kanji' %}">단어장</a>의 수정 화면에서 이 방송에 연결할 수 있어요.</p>
   </section>
 </div>
 <script defer src="{% static 'study/broadcast.js' %}"></script>

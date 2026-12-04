@@ -1,0 +1,16 @@
+{% extends 'study/base.html' %}
+{% block title %}예제 단어 {% if example %}수정{% else %}추가{% endif %} · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:daily_kanji:detail' entry.pk %}#examples">한자 상세</a>
+<header class="page-header"><div><h1>예제 단어 {% if example %}수정{% else %}추가{% endif %}</h1><p><span lang="ja">{{ entry.character }}</span> · {{ entry.korean_reading }}</p></div></header>
+<form method="post" class="panel editor reading-column">
+  {% csrf_token %}
+  {% if entry.example and not example %}<p class="legacy-example"><span class="entry-meta">이전에 입력한 예제</span> {{ entry.example }}</p>{% endif %}
+  {% include 'study/form_fields.html' with form=form only %}
+  <div class="detail-actions">
+    <button class="button primary" type="submit">저장</button>
+    {% if not example %}<button class="button secondary" type="submit" name="action" value="add_another">저장하고 하나 더 추가</button>{% endif %}
+    <a class="button secondary" href="{% url 'study:daily_kanji:detail' entry.pk %}#examples">취소</a>
+  </div>
+</form>
+{% endblock %}

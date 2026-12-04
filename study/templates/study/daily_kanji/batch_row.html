@@ -1,0 +1,13 @@
+<fieldset class="batch-row">
+  <legend class="visually-hidden">{{ row_number }}번째 한자</legend>
+  {{ form.non_field_errors }}
+  <div class="batch-fields">
+    {% for field in form %}
+    <div>
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}{{ field.errors }}
+      {% if field.help_text %}<span class="visually-hidden" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</fieldset>

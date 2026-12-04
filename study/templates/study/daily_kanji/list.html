@@ -5,7 +5,8 @@
   <div><h1>데일리 한자</h1><p>오늘 기록 <strong>{{ today_count }} / {{ goal }}자</strong></p></div>
   <div class="heading-actions">
     <a class="button secondary" href="{% url 'study:daily_kanji:test' %}">한자 테스트</a>
-    <a class="button primary" href="{% url 'study:daily_kanji:create' %}{% if selected_date %}?date={{ selected_date|date:'Y-m-d' }}{% endif %}">한자 기록 추가</a>
+    <a class="button secondary" href="{% url 'study:daily_kanji:create' %}{% if selected_date %}?date={{ selected_date|date:'Y-m-d' }}{% endif %}">한자 일괄 등록</a>
+    <a class="button primary" href="{% url 'study:daily_kanji:create_one' %}{% if selected_date %}?date={{ selected_date|date:'Y-m-d' }}{% endif %}">한자 개별 등록</a>
   </div>
 </header>
 <form method="get" class="filter" role="search" aria-label="데일리 한자 검색">
@@ -24,8 +25,8 @@
         <a class="daily-character" href="{% url 'study:daily_kanji:detail' entry.pk %}" aria-label="{{ entry.character }} 상세 보기"><span lang="ja">{{ entry.character }}</span></a>
         <dl class="daily-row-readings">
           <div><dt>한국어</dt><dd>{{ entry.korean_reading|truncatechars:36 }}</dd></div>
-          <div><dt>음독</dt><dd>{{ entry.japanese_on_reading|default:'미입력'|truncatechars:36 }}</dd></div>
-          <div><dt>훈독</dt><dd>{{ entry.japanese_reading|truncatechars:36 }}</dd></div>
+          <div><dt>음독</dt><dd>{{ entry.on_reading_display|default:'미입력'|truncatechars:36 }}</dd></div>
+          <div><dt>훈독</dt><dd>{{ entry.kun_reading_display|truncatechars:36 }}</dd></div>
         </dl>
       </div>
       <div class="entry-status">

@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-header">
   <div><h1>{{ section.label }}</h1><p>{{ section.description }}</p></div>
-  <a class="button primary" href="{% url 'study:create' section.key %}">기록 추가</a>
+  <a class="button primary" href="{% url 'study:create' section.key %}">{% if section.key == 'kanji' %}단어 등록{% else %}기록 추가{% endif %}</a>
 </header>
 <form method="get" class="filter" role="search" aria-label="{{ section.label }} 기록 검색">
   <div class="filter-search"><label for="query">검색어</label><input id="query" type="search" name="q" value="{{ query }}" maxlength="120" placeholder="문제, 단어, 메모 검색"></div>

@@ -1,0 +1,14 @@
+{% extends 'study/base.html' %}
+{% block title %}{% if note %}학습 메모{% else %}방송 기록{% endif %} 삭제 · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>{% if note %}학습 메모{% else %}방송 기록{% endif %} 삭제</h1></div></header>
+<form class="panel reading-column" method="post">
+  {% csrf_token %}
+  <p>“{% if note %}{{ note.title }}{% else %}{{ broadcast.heading }}{% endif %}” 기록을 삭제할까요?</p>
+  {% if not note %}<p class="help">대본, 채팅, 방송 학습 메모가 함께 삭제됩니다. 단어장에 등록한 한자는 방송 연결만 해제됩니다.</p>{% endif %}
+  <div class="detail-actions">
+    <button class="button danger" type="submit">삭제</button>
+    <a class="button secondary" href="{{ broadcast.get_absolute_url }}{% if note %}#note-{{ note.pk }}{% endif %}">취소</a>
+  </div>
+</form>
+{% endblock %}

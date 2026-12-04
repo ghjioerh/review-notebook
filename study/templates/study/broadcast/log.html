@@ -1,0 +1,12 @@
+<details class="panel disclosure broadcast-log">
+  <summary>{{ label }}</summary>
+  {% if raw_text %}
+    <div class="log-actions">
+      <button class="button secondary" type="button" data-copy-log="{{ id }}" hidden>{{ label }} 복사</button>
+      <span class="copy-status" role="status"></span>
+    </div>
+    <pre class="raw-log" tabindex="0" aria-label="{{ label }} 원문"><code id="{{ id }}">{{ raw_text }}</code></pre>
+  {% else %}
+    <p class="help">저장한 원문이 없어요.</p>
+  {% endif %}
+</details>

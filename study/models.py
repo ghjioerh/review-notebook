@@ -74,6 +74,63 @@ class SpeakingQuestion(PracticeQuestion):
         return f"{self.time_limit}초 답변" if self.time_limit else "IH 연습"
 
 
+class Broadcast(models.Model):
+    class Platform(models.TextChoices):
+        TIKTOK = "tiktok", "틱톡"
+        YOUTUBE = "youtube", "유튜브"
+        SOOP = "soop", "SOOP"
+        CHZZK = "chzzk", "치지직"
+        OTHER = "other", "기타"
+
+    streamer = models.CharField("스트리머", max_length=140)
+    platform = models.CharField("플랫폼", max_length=12, choices=Platform)
+    title = models.CharField("방송 제목", max_length=180, blank=True)
+    date = models.DateField("방송 날짜", default=timezone.localdate)
+    source_url = models.URLField("방송 링크", blank=True)
+    transcript = models.TextField("방송 대본", blank=True)
+    chat_log = models.TextField("채팅방 기록", blank=True)
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+
+    @property
+    def heading(self):
+        return self.title or f"{self.streamer} 방송"
+
+    def __str__(self):
+        return f"{self.date:%Y.%m.%d} · {self.get_platform_display()} · {self.heading}"
+
+    def get_absolute_url(self):
+        return reverse("study:broadcasts:detail", kwargs={"pk": self.pk})
+
+
+class BroadcastStudyNote(models.Model):
+    class Kind(models.TextChoices):
+        GRAMMAR = "grammar", "문법"
+        EXPRESSION = "expression", "표현"
+        VOCABULARY = "vocabulary", "어휘"
+        MEMO = "memo", "메모"
+
+    class Source(models.TextChoices):
+        TRANSCRIPT = "transcript", "대본"
+        CHAT = "chat", "채팅"
+
+    broadcast = models.ForeignKey(Broadcast, on_delete=models.CASCADE, related_name="study_notes")
+    kind = models.CharField("유형", max_length=12, choices=Kind, default=Kind.GRAMMAR)
+    title = models.CharField("학습 항목", max_length=140)
+    quote = models.TextField("일본어 원문·예문", blank=True)
+    reading = models.CharField("한글 발음", max_length=160, blank=True)
+    explanation = models.TextField("뜻·해설")
+    source = models.CharField("원문 위치", max_length=12, choices=Source, blank=True)
+    timestamp = models.CharField("시각", max_length=40, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.title
+
+
 class KanjiWord(StudyEntry):
     section_key = "kanji"
     word = models.CharField("한자 단어", max_length=100)
@@ -81,6 +138,7 @@ class KanjiWord(StudyEntry):
     meaning = models.CharField("한국어 뜻", max_length=200)
     example = models.TextField("짧은 예문", blank=True)
     broadcast = models.CharField("방송 이름", max_length=140, blank=True)
+    broadcast_records = models.ManyToManyField(Broadcast, verbose_name="연결된 방송 기록", related_name="kanji_words", blank=True)
 
     class Meta(StudyEntry.Meta):
         constraints = [

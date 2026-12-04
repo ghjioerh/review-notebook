@@ -24,6 +24,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
+# A single broadcast can include hours of Japanese transcripts and chat.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16 * 1024 * 1024
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {

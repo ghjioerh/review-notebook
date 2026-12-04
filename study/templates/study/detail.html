@@ -45,6 +45,14 @@
       {% include 'study/field.html' with label='짧은 예문' content=entry.example only %}
     </details>
   {% endif %}
+  {% if linked_broadcasts %}
+  <section class="panel">
+    <h2>연결된 방송 기록</h2>
+    <ul class="linked-broadcasts">
+      {% for broadcast in linked_broadcasts %}<li><a href="{{ broadcast.get_absolute_url }}">{{ broadcast }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if entry.notes or entry.source_url %}
   <section class="panel">
     {% include 'study/field.html' with label='복습 메모' content=entry.notes only %}

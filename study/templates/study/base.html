@@ -16,6 +16,7 @@
         <a href="{% url 'study:list' 'jlpt' %}" {% if section.key == 'jlpt' %}aria-current="page"{% endif %}>JLPT</a>
         <a href="{% url 'study:list' 'speaking' %}" {% if section.key == 'speaking' %}aria-current="page"{% endif %}>토익스피킹</a>
         <a href="{% url 'study:list' 'kanji' %}" {% if section.key == 'kanji' %}aria-current="page"{% endif %}>방송 한자</a>
+        <a href="{% url 'study:broadcasts:list' %}" {% if request.resolver_match.namespace == 'study:broadcasts' %}aria-current="page"{% endif %}>방송 기록</a>
       </nav>
     </div>
   </header>

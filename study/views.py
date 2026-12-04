@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db import IntegrityError, models
+from django.db import IntegrityError, models, transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .forms import JLPTForm, KanjiForm, SpeakingForm
-from .models import JLPTQuestion, KanjiWord, SpeakingQuestion
+from .models import Broadcast, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,9 @@ def dashboard(request):
         summaries.append({"section": section, **counts})
         recent.extend((section, entry) for entry in entries[:5])
     recent.sort(key=lambda pair: (pair[1].date, pair[1].updated_at), reverse=True)
-    return render(request, "study/dashboard.html", {"summaries": summaries, "recent": recent[:5]})
+    return render(request, "study/dashboard.html", {
+        "summaries": summaries, "recent": recent[:5], "broadcast_count": Broadcast.objects.count(),
+    })
 
 
 @require_GET
@@ -79,17 +81,24 @@ def entries(request, section_key):
 def detail(request, section_key, pk):
     section = get_section(section_key)
     entry = get_object_or_404(section.model, pk=pk)
-    return render(request, "study/detail.html", {"section": section, "entry": entry})
+    context = {"section": section, "entry": entry}
+    if isinstance(entry, KanjiWord):
+        context["linked_broadcasts"] = entry.broadcast_records.defer("transcript", "chat_log")
+    return render(request, "study/detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])
 def edit_entry(request, section_key, pk=None):
     section = get_section(section_key)
     entry = get_object_or_404(section.model, pk=pk) if pk is not None else None
-    form = section.form(request.POST if request.method == "POST" else None, instance=entry)
+    initial = {}
+    if section_key == "kanji" and entry is None and request.GET.get("broadcast"):
+        initial["broadcast_records"] = [request.GET["broadcast"]]
+    form = section.form(request.POST if request.method == "POST" else None, instance=entry, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
-            saved = form.save()
+            with transaction.atomic():
+                saved = form.save()
         except IntegrityError:
             if not isinstance(form, KanjiForm) or not form.duplicates().exists():
                 raise

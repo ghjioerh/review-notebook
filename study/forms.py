@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import JLPTQuestion, KanjiWord, SpeakingQuestion
+from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 class StudyForm(forms.ModelForm):
@@ -38,7 +38,12 @@ class SpeakingForm(StudyForm):
 class KanjiForm(StudyForm):
     class Meta(StudyForm.Meta):
         model = KanjiWord
-        fields = ("word", "date", "reading", "meaning", "example", "broadcast", "notes", "source_url")
+        fields = ("word", "date", "reading", "meaning", "example", "broadcast", "broadcast_records", "notes", "source_url")
+        help_texts = {"broadcast_records": "같은 단어를 여러 방송에 연결하려면 Ctrl(Windows) 또는 Command(Mac)를 누르고 선택하세요."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["broadcast_records"].queryset = Broadcast.objects.defer("transcript", "chat_log")
 
     def duplicates(self):
         keys = ("word", "reading", "meaning")
@@ -51,3 +56,31 @@ class KanjiForm(StudyForm):
         if self.duplicates().exists():
             self.add_error("word", "같은 단어, 발음, 뜻이 이미 단어장에 있어요.")
         return cleaned_data
+
+
+class PlatformSelect(forms.Select):
+    template_name = "study/broadcast/platform_select.html"
+
+
+class BroadcastForm(StudyForm):
+    transcript = forms.CharField(label="방송 대본", strip=False, required=False, widget=forms.Textarea)
+    chat_log = forms.CharField(label="채팅방 기록", strip=False, required=False, widget=forms.Textarea)
+
+    class Meta(StudyForm.Meta):
+        model = Broadcast
+        fields = ("streamer", "platform", "date", "title", "source_url", "transcript", "chat_log")
+        widgets = {**StudyForm.Meta.widgets, "platform": PlatformSelect}
+        help_texts = {"source_url": "다시보기나 원본 방송 링크를 붙여 넣을 수 있어요."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["platform"].choices = [("", "플랫폼 선택"), *Broadcast.Platform.choices]
+        self.fields["transcript"].widget.attrs.update(rows=12, placeholder="Whisper로 받아쓴 대본을 붙여 넣으세요.")
+        self.fields["chat_log"].widget.attrs.update(rows=12, placeholder="추출한 채팅방 기록을 붙여 넣으세요.")
+
+
+class BroadcastNoteForm(StudyForm):
+    class Meta:
+        model = BroadcastStudyNote
+        fields = ("kind", "title", "quote", "reading", "explanation", "source", "timestamp")
+        help_texts = {"timestamp": "예를 들어 00:12:30 또는 23시 51분 23초로 적을 수 있어요."}

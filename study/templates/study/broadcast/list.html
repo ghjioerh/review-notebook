@@ -1,0 +1,45 @@
+{% extends 'study/base.html' %}
+{% block title %}방송 기록 · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div><h1>방송 기록</h1><p>Whisper 대본, 채팅 원문, 방송에서 배운 표현을 한곳에 모아보세요.</p></div>
+  <a class="button primary" href="{% url 'study:broadcasts:create' %}">방송 추가</a>
+</header>
+<form method="get" class="filter" role="search" aria-label="방송 기록 검색">
+  <div class="filter-search"><label for="query">검색어</label><input type="search" id="query" name="q" value="{{ query }}" maxlength="120" placeholder="스트리머 또는 방송 제목"></div>
+  <div><label for="platform">플랫폼</label>
+    <select id="platform" name="platform">
+      <option value="">전체</option>
+      {% for value, label in platforms %}<option value="{{ value }}" {% if platform == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="button secondary">검색</button>
+  {% if query or platform %}<a class="clear-filter" href="{% url 'study:broadcasts:list' %}">초기화</a>{% endif %}
+</form>
+{% if page.object_list %}
+  <p class="result-count">{{ page.paginator.count }}개 방송</p>
+  <ul class="entry-list">
+    {% for broadcast in page %}
+    <li class="entry-row">
+      <div class="entry-main">
+        <a class="entry-title" href="{{ broadcast.get_absolute_url }}">{{ broadcast.heading }}</a>
+        <span class="entry-meta">{{ broadcast.streamer }}</span>
+      </div>
+      <div class="entry-status">
+        {% include 'study/broadcast/platform.html' with broadcast=broadcast only %}
+        <time datetime="{{ broadcast.date|date:'Y-m-d' }}">{{ broadcast.date|date:'Y.m.d' }}</time>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+  <nav class="pagination" aria-label="페이지">
+    {% if page.has_previous %}<a class="button secondary" href="{% querystring page=page.previous_page_number %}">이전</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button secondary" href="{% querystring page=page.next_page_number %}">다음</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <p class="empty">{% if query or platform %}조건에 맞는 방송이 없어요.{% else %}아직 기록한 방송이 없어요.{% endif %}</p>
+{% endif %}
+{% endblock %}

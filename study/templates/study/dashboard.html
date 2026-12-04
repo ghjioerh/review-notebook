@@ -16,6 +16,15 @@
     <a class="button secondary" href="{% url 'study:create' item.section.key %}">기록 추가<span class="visually-hidden"> · {{ item.section.label }}</span></a>
   </article>
   {% endfor %}
+  <article class="subject subject-broadcasts">
+    <span class="subject-icon" aria-hidden="true">◉</span>
+    <h2><a href="{% url 'study:broadcasts:list' %}">방송 기록</a></h2>
+    <p>방송 대본, 채팅 원문과 학습 메모</p>
+    <div class="subject-stats">
+      <a href="{% url 'study:broadcasts:list' %}"><strong>{{ broadcast_count }}</strong> 전체</a>
+    </div>
+    <a class="button secondary" href="{% url 'study:broadcasts:create' %}">방송 추가</a>
+  </article>
 </div>
 <section class="recent" aria-labelledby="recent-heading">
   <h2 id="recent-heading">최근 기록</h2>

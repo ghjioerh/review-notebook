@@ -1,0 +1,10 @@
+<select name="{{ widget.name }}"{% include 'django/forms/widgets/attrs.html' %} class="platform-select">
+  <button type="button"><selectedcontent></selectedcontent></button>
+  {% for group_name, group_choices, group_index in widget.optgroups %}
+    {% for option in group_choices %}
+      <option value="{{ option.value|stringformat:'s' }}"{% if option.selected %} selected{% endif %}>
+        {% if option.value %}<span class="platform-icon platform-icon-{{ option.value }}" aria-hidden="true"></span>{% endif %}{{ option.label }}
+      </option>
+    {% endfor %}
+  {% endfor %}
+</select>

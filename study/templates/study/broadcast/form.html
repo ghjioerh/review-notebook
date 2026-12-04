@@ -1,0 +1,14 @@
+{% extends 'study/base.html' %}
+{% block title %}방송 {% if broadcast %}기록 수정{% else %}추가{% endif %} · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% if broadcast %}{{ broadcast.get_absolute_url }}{% else %}{% url 'study:broadcasts:list' %}{% endif %}">방송 {% if broadcast %}상세{% else %}목록{% endif %}</a>
+<header class="page-header"><div><h1>방송 {% if broadcast %}기록 수정{% else %}추가{% endif %}</h1></div></header>
+<form method="post" enctype="multipart/form-data" class="panel editor reading-column">
+  {% csrf_token %}
+  {% include 'study/form_fields.html' with form=form only %}
+  <div class="detail-actions">
+    <button class="button primary" type="submit">저장</button>
+    <a class="button secondary" href="{% if broadcast %}{{ broadcast.get_absolute_url }}{% else %}{% url 'study:broadcasts:list' %}{% endif %}">취소</a>
+  </div>
+</form>
+{% endblock %}

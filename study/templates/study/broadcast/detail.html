@@ -1,0 +1,69 @@
+{% extends 'study/base.html' %}
+{% load static %}
+{% block title %}{{ broadcast.heading }} · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:broadcasts:list' %}">방송 목록</a>
+<header class="page-header detail-header broadcast-header">
+  <div>
+    <h1>{{ broadcast.heading }}</h1>
+    <p>{{ broadcast.streamer }} · <time datetime="{{ broadcast.date|date:'Y-m-d' }}">{{ broadcast.date|date:'Y.m.d' }}</time></p>
+  </div>
+  {% include 'study/broadcast/platform.html' with broadcast=broadcast only %}
+</header>
+<div class="reading-column">
+  <div class="broadcast-actions">
+    {% if broadcast.source_url %}<a class="button secondary" href="{{ broadcast.source_url }}" rel="noreferrer">방송 링크 열기</a>{% endif %}
+    <a class="button secondary" href="{% url 'study:broadcasts:edit' broadcast.pk %}">방송 수정</a>
+    <a class="danger-link" href="{% url 'study:broadcasts:delete' broadcast.pk %}">방송 삭제</a>
+  </div>
+  {% include 'study/broadcast/log.html' with label='방송 대본' id='transcript' raw_text=broadcast.transcript only %}
+  {% include 'study/broadcast/log.html' with label='채팅방 기록' id='chat-log' raw_text=broadcast.chat_log only %}
+  <section class="broadcast-study" aria-labelledby="notes-heading" id="study-notes">
+    <header class="section-header">
+      <h2 id="notes-heading">방송 학습 메모</h2>
+      <a class="button primary" href="{% url 'study:broadcasts:note_create' broadcast.pk %}">메모 추가</a>
+    </header>
+    {% for note in broadcast.study_notes.all %}
+    <article class="panel broadcast-note" id="note-{{ note.pk }}">
+      <div class="note-heading">
+        <div>
+          <span class="note-meta">{{ note.get_kind_display }}{% if note.source %} · {{ note.get_source_display }}{% endif %}{% if note.timestamp %} · {{ note.timestamp }}{% endif %}</span>
+          <h3>{{ note.title }}</h3>
+        </div>
+        <div class="note-actions">
+          <a href="{% url 'study:broadcasts:note_edit' broadcast.pk note.pk %}">수정<span class="visually-hidden"> · {{ note.title }}</span></a>
+          <a class="danger-link" href="{% url 'study:broadcasts:note_delete' broadcast.pk note.pk %}">삭제<span class="visually-hidden"> · {{ note.title }}</span></a>
+        </div>
+      </div>
+      {% if note.quote %}<div class="record-text note-quote" lang="ja">{{ note.quote }}</div>{% endif %}
+      {% if note.reading %}<p class="note-reading">{{ note.reading }}</p>{% endif %}
+      <div class="record-text">{{ note.explanation }}</div>
+    </article>
+    {% empty %}
+    <p class="empty">통역 채팅에서 확인한 문법이나 표현을 메모로 남겨보세요.</p>
+    {% endfor %}
+  </section>
+  <section class="broadcast-study" aria-labelledby="kanji-heading">
+    <header class="section-header">
+      <h2 id="kanji-heading">이 방송의 한자 단어</h2>
+      <a class="button secondary" href="{% url 'study:create' 'kanji' %}?broadcast={{ broadcast.pk }}">한자 단어 추가</a>
+    </header>
+    {% with words=broadcast.kanji_words.all %}
+      {% if words %}
+      <ul class="entry-list">
+        {% for entry in words %}
+        <li class="entry-row">
+          <div class="entry-main"><a class="entry-title" href="{{ entry.get_absolute_url }}" lang="ja">{{ entry.word }}</a><span class="entry-meta">{{ entry.reading }} · {{ entry.meaning }}</span></div>
+          {% include 'study/status.html' with entry=entry only %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">이 방송에서 새로 배운 단어를 추가해 보세요.</p>
+      {% endif %}
+    {% endwith %}
+    <p class="help">이미 적어둔 단어는 <a href="{% url 'study:list' 'kanji' %}">방송 한자</a>의 수정 화면에서 이 방송에 연결할 수 있어요.</p>
+  </section>
+</div>
+<script defer src="{% static 'study/broadcast.js' %}"></script>
+{% endblock %}

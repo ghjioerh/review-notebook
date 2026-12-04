@@ -5,17 +5,7 @@
 <header class="page-header"><div><h1>{{ section.label }} 기록 {% if entry %}수정{% else %}추가{% endif %}</h1></div></header>
 <form method="post" class="panel editor reading-column">
   {% csrf_token %}
-  {{ form.non_field_errors }}
-  <div class="fields">
-    {% for field in form %}
-      <div class="form-field{% if field.widget_type == 'textarea' or field.name == 'source_url' %} wide{% endif %}">
-        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required">(필수)</span>{% endif %}</label>
-        {{ field }}
-        {% if field.help_text %}<p class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
-        {{ field.errors }}
-      </div>
-    {% endfor %}
-  </div>
+  {% include 'study/form_fields.html' with form=form only %}
   <div class="detail-actions">
     <button class="button primary" type="submit">저장</button>
     <a class="button secondary" href="{% if entry %}{{ entry.get_absolute_url }}{% else %}{% url 'study:list' section.key %}{% endif %}">취소</a>

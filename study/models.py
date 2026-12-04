@@ -1,0 +1,96 @@
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.text import Truncator
+
+
+class StudyEntry(models.Model):
+    date = models.DateField("학습 날짜", default=timezone.localdate)
+    notes = models.TextField("복습 메모", blank=True)
+    source_url = models.URLField("출처 링크", blank=True)
+    reviewed_at = models.DateTimeField("복습 완료 시각", null=True, blank=True)
+    updated_at = models.DateTimeField("마지막 수정", auto_now=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["-date", "-updated_at", "-pk"]
+
+    def __str__(self):
+        return self.heading
+
+    def get_absolute_url(self):
+        return reverse("study:detail", kwargs={"section_key": self.section_key, "pk": self.pk})
+
+
+class PracticeQuestion(StudyEntry):
+    title = models.CharField("제목", max_length=120, blank=True)
+    prompt = models.TextField("문제")
+    my_answer = models.TextField("내 답변", blank=True)
+
+    class Meta(StudyEntry.Meta):
+        abstract = True
+
+    @property
+    def heading(self):
+        return self.title or Truncator(" ".join(self.prompt.split())).chars(75)
+
+
+class JLPTQuestion(PracticeQuestion):
+    class Level(models.TextChoices):
+        N5 = "N5", "N5"
+        N4 = "N4", "N4"
+        N3 = "N3", "N3"
+        N2 = "N2", "N2"
+        N1 = "N1", "N1"
+
+    class Kind(models.TextChoices):
+        LISTENING = "listening", "청해"
+        READING = "reading", "독해"
+        GRAMMAR = "grammar", "문법"
+        VOCABULARY = "vocabulary", "어휘"
+
+    section_key = "jlpt"
+    level = models.CharField("급수", max_length=2, choices=Level, default=Level.N5)
+    kind = models.CharField("유형", max_length=12, choices=Kind, default=Kind.LISTENING)
+    choices_text = models.TextField("선택지", blank=True)
+    script = models.TextField("청해 대본 · 한글 발음", blank=True)
+    correct_answer = models.TextField("정답", blank=True)
+    explanation = models.TextField("해설 · 핵심 문법", blank=True)
+
+    @property
+    def subtitle(self):
+        return f"{self.level} · {self.get_kind_display()}"
+
+
+class SpeakingQuestion(PracticeQuestion):
+    section_key = "speaking"
+    time_limit = models.PositiveSmallIntegerField("권장 답변 시간(초)", default=60, null=True, blank=True)
+    feedback = models.TextField("문법·표현 교정", blank=True)
+    sample_answer = models.TextField("영어 답변 예시", blank=True)
+    improvements = models.TextField("핵심 개선점", blank=True)
+
+    @property
+    def subtitle(self):
+        return f"{self.time_limit}초 답변" if self.time_limit else "IH 연습"
+
+
+class KanjiWord(StudyEntry):
+    section_key = "kanji"
+    word = models.CharField("한자 단어", max_length=100)
+    reading = models.CharField("한글 발음", max_length=120)
+    meaning = models.CharField("한국어 뜻", max_length=200)
+    example = models.TextField("짧은 예문", blank=True)
+    broadcast = models.CharField("방송 이름", max_length=140, blank=True)
+
+    class Meta(StudyEntry.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=("word", "reading", "meaning"), name="unique_kanji_word_reading_meaning")
+        ]
+
+    @property
+    def heading(self):
+        return self.word
+
+    @property
+    def subtitle(self):
+        return self.broadcast

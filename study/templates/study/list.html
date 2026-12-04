@@ -1,0 +1,35 @@
+{% extends 'study/base.html' %}
+{% block title %}{{ section.label }} · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div><h1>{{ section.label }}</h1><p>{{ section.description }}</p></div>
+  <a class="button primary" href="{% url 'study:create' section.key %}">기록 추가</a>
+</header>
+<form method="get" class="filter" role="search" aria-label="{{ section.label }} 기록 검색">
+  <div class="filter-search"><label for="query">검색어</label><input id="query" type="search" name="q" value="{{ query }}" maxlength="120" placeholder="문제, 단어, 메모 검색"></div>
+  <div><label for="status">복습 상태</label>
+    <select id="status" name="status">
+      <option value="">전체</option>
+      <option value="pending" {% if status == 'pending' %}selected{% endif %}>복습 필요</option>
+      <option value="reviewed" {% if status == 'reviewed' %}selected{% endif %}>복습 완료</option>
+    </select>
+  </div>
+  <button class="button secondary" type="submit">검색</button>
+  {% if query or status %}<a class="clear-filter" href="{% url 'study:list' section.key %}">초기화</a>{% endif %}
+</form>
+{% if page.object_list %}
+  <p class="result-count">{{ page.paginator.count }}개 기록</p>
+  <ul class="entry-list">
+    {% for entry in page %}{% include 'study/entry_row.html' with entry_section=section entry=entry only %}{% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+  <nav class="pagination" aria-label="페이지">
+    {% if page.has_previous %}<a class="button secondary" href="{% querystring page=page.previous_page_number %}">이전</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button secondary" href="{% querystring page=page.next_page_number %}">다음</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <p class="empty">{% if query or status %}조건에 맞는 기록이 없어요.{% else %}아직 기록이 없어요. 문제나 단어를 추가해 보세요.{% endif %}</p>
+{% endif %}
+{% endblock %}

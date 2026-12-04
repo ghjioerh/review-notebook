@@ -1,0 +1,6 @@
+{% if content %}
+<div class="detail-field">
+  <h2>{{ label }}</h2>
+  <div class="record-text" {% if language %}lang="{{ language }}"{% endif %}>{{ content }}</div>
+</div>
+{% endif %}

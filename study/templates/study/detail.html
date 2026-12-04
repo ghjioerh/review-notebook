@@ -1,0 +1,67 @@
+{% extends 'study/base.html' %}
+{% block title %}{{ entry.heading }} · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:list' section.key %}">{{ section.label }} 목록</a>
+<header class="page-header detail-header">
+  <div>
+    <h1 {% if section.key == 'kanji' %}lang="ja"{% endif %}>{{ entry.heading }}</h1>
+    <p><time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time>{% if entry.subtitle %} · {{ entry.subtitle }}{% endif %}</p>
+  </div>
+  {% include 'study/status.html' with entry=entry only %}
+</header>
+<div class="reading-column">
+  {% if section.key == 'jlpt' %}
+    <section class="panel">
+      {% include 'study/field.html' with label='문제' content=entry.prompt only %}
+      {% include 'study/field.html' with label='선택지' content=entry.choices_text only %}
+    </section>
+    {% if entry.my_answer or entry.script or entry.correct_answer or entry.explanation %}
+    <details class="panel disclosure">
+      <summary>내 답변과 정답·해설 보기</summary>
+      {% include 'study/field.html' with label='내 답변' content=entry.my_answer only %}
+      {% include 'study/field.html' with label='정답' content=entry.correct_answer only %}
+      {% include 'study/field.html' with label='해설 · 핵심 문법' content=entry.explanation only %}
+      {% include 'study/field.html' with label='청해 대본 · 한글 발음' content=entry.script only %}
+    </details>
+    {% endif %}
+  {% elif section.key == 'speaking' %}
+    <section class="panel">
+      {% include 'study/field.html' with label='문제' content=entry.prompt language='en' only %}
+    </section>
+    {% if entry.my_answer or entry.feedback or entry.sample_answer or entry.improvements %}
+    <details class="panel disclosure">
+      <summary>내 답변과 피드백 보기</summary>
+      {% include 'study/field.html' with label='내 답변' content=entry.my_answer language='en' only %}
+      {% include 'study/field.html' with label='문법·표현 교정' content=entry.feedback only %}
+      {% include 'study/field.html' with label='영어 답변 예시' content=entry.sample_answer language='en' only %}
+      {% include 'study/field.html' with label='핵심 개선점' content=entry.improvements only %}
+    </details>
+    {% endif %}
+  {% else %}
+    <details class="panel disclosure">
+      <summary>발음·뜻과 예문 보기</summary>
+      {% include 'study/field.html' with label='한글 발음' content=entry.reading only %}
+      {% include 'study/field.html' with label='한국어 뜻' content=entry.meaning only %}
+      {% include 'study/field.html' with label='짧은 예문' content=entry.example only %}
+    </details>
+  {% endif %}
+  {% if entry.notes or entry.source_url %}
+  <section class="panel">
+    {% include 'study/field.html' with label='복습 메모' content=entry.notes only %}
+    {% if entry.source_url %}<a class="source-link" href="{{ entry.source_url }}" rel="noreferrer">출처 열기</a>{% endif %}
+  </section>
+  {% endif %}
+  <div class="detail-actions">
+    <form method="post" action="{% url 'study:review' section.key entry.pk %}">
+      {% csrf_token %}
+      {% if entry.reviewed_at %}
+        <button class="button secondary" type="submit" name="action" value="reopen">다시 복습하기</button>
+      {% else %}
+        <button class="button primary" type="submit" name="action" value="complete">복습 완료</button>
+      {% endif %}
+    </form>
+    <a class="button secondary" href="{% url 'study:edit' section.key entry.pk %}">수정</a>
+    <a class="danger-link" href="{% url 'study:delete' section.key entry.pk %}">삭제</a>
+  </div>
+</div>
+{% endblock %}

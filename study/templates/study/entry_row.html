@@ -1,0 +1,10 @@
+<li class="entry-row">
+  <div class="entry-main">
+    <a class="entry-title" href="{{ entry.get_absolute_url }}" {% if entry_section.key == 'kanji' %}lang="ja"{% endif %}>{{ entry.heading }}</a>
+    <span class="entry-meta">{{ entry_section.label }}{% if entry.subtitle %} · {{ entry.subtitle }}{% endif %}</span>
+  </div>
+  <div class="entry-status">
+    {% include 'study/status.html' with entry=entry only %}
+    <time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time>
+  </div>
+</li>

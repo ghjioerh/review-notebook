@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}복습 노트{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'study/style.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="header">
+    <div class="frame header-content">
+      <a class="brand" href="{% url 'study:dashboard' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>복습 노트</a>
+      <nav aria-label="과목" class="main-nav">
+        <a href="{% url 'study:list' 'jlpt' %}" {% if section.key == 'jlpt' %}aria-current="page"{% endif %}>JLPT</a>
+        <a href="{% url 'study:list' 'speaking' %}" {% if section.key == 'speaking' %}aria-current="page"{% endif %}>토익스피킹</a>
+        <a href="{% url 'study:list' 'kanji' %}" {% if section.key == 'kanji' %}aria-current="page"{% endif %}>방송 한자</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="frame main-frame">
+    {% for message in messages %}<p class="message" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

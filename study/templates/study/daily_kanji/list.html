@@ -1,0 +1,47 @@
+{% extends 'study/base.html' %}
+{% block title %}데일리 한자 · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div><h1>데일리 한자</h1><p>오늘 기록 <strong>{{ today_count }} / {{ goal }}자</strong></p></div>
+  <div class="heading-actions">
+    <a class="button secondary" href="{% url 'study:daily_kanji:test' %}">한자 테스트</a>
+    <a class="button primary" href="{% url 'study:daily_kanji:create' %}{% if selected_date %}?date={{ selected_date|date:'Y-m-d' }}{% endif %}">한자 기록 추가</a>
+  </div>
+</header>
+<form method="get" class="filter" role="search" aria-label="데일리 한자 검색">
+  <div class="filter-search"><label for="kanji-query">검색어</label><input type="search" id="kanji-query" name="q" value="{{ query }}" maxlength="120" placeholder="한자, 뜻, 읽는 법, 예제 단어"></div>
+  <div><label for="{{ date_form.date.id_for_label }}">날짜별로 보기</label>{{ date_form.date }}{{ date_form.date.errors }}</div>
+  <button class="button secondary" type="submit">조회</button>
+  <a class="clear-filter" href="{% url 'study:daily_kanji:list' %}?date={{ today|date:'Y-m-d' }}">오늘</a>
+  {% if request.GET.date or query %}<a class="clear-filter" href="{% url 'study:daily_kanji:list' %}">전체</a>{% endif %}
+</form>
+{% if page.object_list %}
+  <p class="result-count">{% if selected_date %}{{ selected_date|date:'Y.m.d' }} · {% endif %}{{ page.paginator.count }}자</p>
+  <ul class="entry-list">
+    {% for entry in page %}
+    <li class="entry-row daily-row">
+      <div class="daily-row-content">
+        <a class="daily-character" href="{% url 'study:daily_kanji:detail' entry.pk %}" aria-label="{{ entry.character }} 상세 보기"><span lang="ja">{{ entry.character }}</span></a>
+        <dl class="daily-row-readings">
+          <div><dt>한국어</dt><dd>{{ entry.korean_reading|truncatechars:36 }}</dd></div>
+          <div><dt>음독</dt><dd>{{ entry.japanese_on_reading|default:'미입력'|truncatechars:36 }}</dd></div>
+          <div><dt>훈독</dt><dd>{{ entry.japanese_reading|truncatechars:36 }}</dd></div>
+        </dl>
+      </div>
+      <div class="entry-status">
+        <time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+  <nav class="pagination" aria-label="페이지">
+    {% if page.has_previous %}<a class="button secondary" href="{% querystring page=page.previous_page_number %}">이전</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button secondary" href="{% querystring page=page.next_page_number %}">다음</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <p class="empty">{% if query %}검색 조건에 맞는 한자가 없어요.{% elif selected_date %}이 날에는 기록한 한자가 없어요.{% else %}아직 기록한 한자가 없어요.{% endif %}</p>
+{% endif %}
+{% endblock %}

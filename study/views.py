@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .forms import JLPTForm, KanjiForm, SpeakingForm
-from .models import Broadcast, JLPTQuestion, KanjiWord, SpeakingQuestion
+from .models import Broadcast, DailyKanji, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,8 @@ def dashboard(request):
     recent.sort(key=lambda pair: (pair[1].date, pair[1].updated_at), reverse=True)
     return render(request, "study/dashboard.html", {
         "summaries": summaries, "recent": recent[:5], "broadcast_count": Broadcast.objects.count(),
+        "daily_kanji_count": DailyKanji.objects.filter(date=timezone.localdate()).count(),
+        "daily_kanji_goal": DailyKanji.DAILY_GOAL,
     })
 
 

@@ -1,0 +1,25 @@
+{% extends 'study/base.html' %}
+{% block title %}{{ entry.character }} · 데일리 한자 · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
+<section class="panel reading-column" aria-labelledby="kanji-character">
+  <div class="daily-detail-grid">
+    <h1 class="daily-detail-character" id="kanji-character" lang="ja">{{ entry.character }}</h1>
+    <dl class="daily-detail-readings">
+      <div><dt>한국어 훈음</dt><dd>{{ entry.korean_reading }}</dd></div>
+      <div><dt>일본어 음독</dt><dd>{{ entry.japanese_on_reading|default:'미입력' }}</dd></div>
+      <div><dt>일본어 훈독</dt><dd>{{ entry.japanese_reading }}</dd></div>
+    </dl>
+  </div>
+  {% if entry.example %}
+    <div class="daily-detail-example">
+      <h2>예제 단어</h2>
+      <p>{{ entry.example }}</p>
+    </div>
+  {% endif %}
+  <div class="daily-detail-actions">
+    <p class="entry-meta">학습 날짜 · <time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time></p>
+    <a class="button secondary" href="{% url 'study:daily_kanji:edit' entry.pk %}">기록 수정</a>
+  </div>
+</section>
+{% endblock %}

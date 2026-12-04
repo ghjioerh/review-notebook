@@ -152,3 +152,23 @@ class KanjiWord(StudyEntry):
     @property
     def subtitle(self):
         return self.broadcast
+
+
+class DailyKanji(models.Model):
+    DAILY_GOAL = 5
+
+    date = models.DateField("학습 날짜", default=timezone.localdate)
+    character = models.CharField("한자", max_length=1)
+    korean_reading = models.CharField("한국어 훈음", max_length=160)
+    japanese_on_reading = models.CharField("일본어 음독", max_length=160)
+    japanese_reading = models.CharField("일본어 훈독", max_length=160)
+    example = models.CharField("예제 단어", max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["-date", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=("date", "character"), name="unique_daily_kanji_date_character"),
+        ]
+
+    def __str__(self):
+        return self.character

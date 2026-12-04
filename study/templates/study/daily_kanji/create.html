@@ -1,0 +1,34 @@
+{% extends 'study/base.html' %}
+{% block title %}한자 기록 추가 · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
+<header class="page-header">
+  <div><h1>한자 기록 추가</h1><p>한 번에 최대 {{ goal }}자까지 기록할 수 있어요.</p></div>
+</header>
+<form method="post" class="panel editor daily-batch">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  <div class="batch-date"><label for="{{ date_form.date.id_for_label }}">학습 날짜</label>{{ date_form.date }}{{ date_form.date.errors }}</div>
+  <p class="help">한국어 훈음과 일본어 음독·훈독을 모두 입력하세요. 가나와 한글 등 여러 표기는 쉼표로 나눠 적으세요.</p>
+  {{ formset.non_form_errors }}
+  {% for form in formset %}
+  <fieldset class="batch-row">
+    <legend class="visually-hidden">{{ forloop.counter }}번째 한자</legend>
+    {{ form.non_field_errors }}
+    <div class="batch-fields">
+      {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == 'example' %} <span class="required">(선택)</span>{% endif %}</label>
+        {{ field }}{{ field.errors }}
+        {% if field.help_text %}<span class="visually-hidden" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="detail-actions">
+    <button class="button primary" type="submit">저장</button>
+    <a class="button secondary" href="{% url 'study:daily_kanji:list' %}">취소</a>
+  </div>
+</form>
+{% endblock %}

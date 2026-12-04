@@ -6,6 +6,7 @@ app_name = "study"
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("broadcasts/", include("study.broadcast_urls")),
+    path("daily-kanji/", include("study.daily_kanji_urls")),
     path("<slug:section_key>/", views.entries, name="list"),
     path("<slug:section_key>/new/", views.edit_entry, name="create"),
     path("<slug:section_key>/<int:pk>/", views.detail, name="detail"),

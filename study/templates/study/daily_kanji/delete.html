@@ -1,0 +1,13 @@
+{% extends 'study/base.html' %}
+{% block title %}한자 기록 삭제 · 복습 노트{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>한자 기록 삭제</h1></div></header>
+<form method="post" class="panel reading-column">
+  {% csrf_token %}
+  <p>{{ entry.date|date:'Y.m.d' }}에 학습한 ‘<span lang="ja">{{ entry.character }}</span>’ 기록을 삭제할까요?</p>
+  <div class="detail-actions">
+    <button class="button danger" type="submit">삭제</button>
+    <a class="button secondary" href="{% url 'study:daily_kanji:edit' entry.pk %}">취소</a>
+  </div>
+</form>
+{% endblock %}

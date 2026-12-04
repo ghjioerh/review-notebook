@@ -1,0 +1,52 @@
+{% extends 'study/base.html' %}
+{% block title %}한자 테스트 · 복습 노트{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
+<header class="page-header"><div><h1>한자 테스트</h1><p>한자를 보고 한국어 뜻이나 일본어 발음을 떠올려 보세요.</p></div></header>
+<form method="get" action="{% url 'study:daily_kanji:test' %}" class="filter reading-column" aria-label="출제 범위 선택">
+  <div><label for="quiz-scope">출제 범위</label>
+    <select id="quiz-scope" name="scope">
+      {% for value, label in scopes %}
+        <option value="{{ value }}"{% if value == scope %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="button secondary" type="submit">범위 적용</button>
+</form>
+{% if card %}
+<section class="panel reading-column quiz-card" aria-labelledby="quiz-heading">
+  <div class="quiz-prompt">
+    <p class="entry-meta" id="quiz-heading">{% if card.source == 'daily' %}데일리 한자{% else %}방송 한자 단어{% endif %}</p>
+    <p class="quiz-character" lang="ja">{{ card.prompt }}</p>
+  </div>
+  {% if results %}
+    <div class="quiz-results">
+      {% for result in results %}
+      <div class="quiz-result">
+        <div class="quiz-result-title">
+          <h2>{{ result.label }}</h2>
+          {% if result.correct is True %}<span class="status done">정답</span>{% elif result.correct is False %}<span class="status pending">오답</span>{% endif %}
+        </div>
+        <p class="expected-answer">{{ result.expected }}</p>
+        {% if result.answer %}<p class="entry-meta">내 답 · {{ result.answer }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if card.example %}<p class="quiz-example"><strong>{% if card.source == 'daily' %}예제 단어{% else %}예문{% endif %}</strong> {{ card.example }}</p>{% endif %}
+    <div class="detail-actions"><a class="button primary" href="{% url 'study:daily_kanji:test' %}?{{ next_query }}">다음 문제</a></div>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="question" value="{{ card.key }}">
+      {% include 'study/form_fields.html' with form=form only %}
+      <div class="detail-actions">
+        <button class="button primary" type="submit" name="action" value="check">채점</button>
+        <button class="button secondary" type="submit" name="action" value="reveal" formnovalidate>정답 보기</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty reading-column">선택한 범위에 기록된 한자가 없어요. <a href="{% url 'study:daily_kanji:create' %}">데일리 한자 추가</a> · <a href="{% url 'study:create' 'kanji' %}">방송 한자 단어 추가</a></p>
+{% endif %}
+{% endblock %}

@@ -25,6 +25,15 @@
     </div>
     <a class="button secondary" href="{% url 'study:broadcasts:create' %}">방송 추가</a>
   </article>
+  <article class="subject subject-daily">
+    <span class="subject-icon" aria-hidden="true">漢</span>
+    <h2><a href="{% url 'study:daily_kanji:list' %}">데일리 한자</a></h2>
+    <p>한자 학습 기록과 뜻·발음 테스트</p>
+    <div class="subject-stats">
+      <a href="{% url 'study:daily_kanji:list' %}"><strong>{{ daily_kanji_count }} / {{ daily_kanji_goal }}</strong> 오늘</a>
+    </div>
+    <a class="button secondary" href="{% url 'study:daily_kanji:test' %}">한자 테스트</a>
+  </article>
 </div>
 <section class="recent" aria-labelledby="recent-heading">
   <h2 id="recent-heading">최근 기록</h2>

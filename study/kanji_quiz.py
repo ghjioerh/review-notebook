@@ -5,7 +5,7 @@ from unicodedata import normalize
 
 from django.core import signing
 
-from .kana import READING_SEPARATOR, display_reading, to_hiragana
+from .kana import ABSENT_READING_MARKERS, READING_SEPARATOR, display_reading, to_hiragana
 from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
@@ -13,7 +13,7 @@ SOURCES = {"daily": DailyKanji, "broadcast": KanjiWord, "example": DailyKanjiExa
 SCOPES = (("all", "전체"), ("daily", "데일리 한자"), ("broadcast", "단어장"), ("example", "예제 단어"))
 PARENTHESES = re.compile(r"\(([^()]*)\)")
 QUIZ_SALT = "study.kanji-quiz-options"
-ROUND_SALT = "study.kanji-quiz-round"
+ROUND_SALT = "study.kanji-quiz-round-v2"
 DEFAULT_QUESTION_COUNT = 5
 MAX_QUESTION_COUNT = 100
 SOURCE_FIELDS = {
@@ -76,9 +76,11 @@ def quiz_scope(value):
 
 
 def question_count(value):
-    if re.fullmatch(r"[0-9]{1,3}", value) and 1 <= int(value) <= MAX_QUESTION_COUNT:
-        return int(value)
-    return DEFAULT_QUESTION_COUNT
+    try:
+        count = int(value)
+    except ValueError:
+        return None
+    return count if count > 0 else None
 
 
 def restore_round(token):
@@ -108,23 +110,21 @@ def get_card(key, scope):
 
 
 def start_round(scope, count):
-    keys = []
+    keys_by_prompt = {}
     for source, model in SOURCES.items():
         if scope not in {"all", source}:
             continue
-        entries = model.objects.order_by()
-        if scope == "all" and source == "example":
-            entries = entries.exclude(word__in=KanjiWord.objects.order_by().values("word"))
-        keys.extend(f"{source}:{pk}" for pk in entries.values_list("pk", flat=True))
+        prompt_field = "character" if source == "daily" else "word"
+        for pk, prompt in model.objects.values_list("pk", prompt_field).iterator():
+            spelling = normalize("NFKC", prompt).strip()
+            if not spelling:
+                continue
+            # Source order gives the daily entry or wordbook priority over example copies.
+            keys_by_prompt.setdefault(spelling, f"{source}:{pk}")
+    keys = list(keys_by_prompt.values())
     if not keys:
         return None
-    order = []
-    while len(order) < count:
-        shuffle(keys)
-        if order and len(keys) > 1 and order[-1] == keys[0]:
-            keys[0], keys[1] = keys[1], keys[0]
-        order.extend(keys[:count - len(order)])
-    return QuizRound(scope, order)
+    return QuizRound(scope, sample(keys, min(count, len(keys), MAX_QUESTION_COUNT)))
 
 
 def normalized_answer(text):
@@ -151,9 +151,11 @@ def answer_fields(card):
     if card is None:
         return []
     fields = [("meaning", "한국어 뜻", card.meaning)] if card.meaning else []
-    if card.on_reading:
+    absent = ("", *ABSENT_READING_MARKERS)
+    if card.source != "daily" or card.reading not in absent:
+        fields.append(("reading", card.reading_label, card.reading))
+    if card.on_reading not in absent:
         fields.append(("on_reading", "일본어 음독", card.on_reading))
-    fields.append(("reading", card.reading_label, card.reading))
     return fields
 
 
@@ -172,8 +174,9 @@ def question_options(card):
         labels = [expected_display]
         column = SOURCE_FIELDS[card.source][field]
         prompt_column = "character" if daily else "word"
+        excluded = ("", *ABSENT_READING_MARKERS) if daily and field != "meaning" else ("",)
         candidates = (
-            model.objects.exclude(**{prompt_column: card.prompt}).exclude(**{column: ""})
+            model.objects.exclude(**{prompt_column: card.prompt}).exclude(**{f"{column}__in": excluded})
             .order_by("?").values_list(column, flat=True)[:24]
         )
         fallback_kind = {"korean_reading": "korean_reading", "japanese_reading": "kun_reading"}

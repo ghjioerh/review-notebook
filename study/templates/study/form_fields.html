@@ -1,7 +1,7 @@
 {% if not skip_non_field_errors %}{{ form.non_field_errors }}{% endif %}
 <div class="fields{% if stacked %} fields-stacked{% endif %}">
   {% for field in fields|default:form %}
-    <div class="form-field{% if field.widget_type == 'textarea' or field.name == 'source_url' or field.name == 'broadcast_records' %} wide{% endif %}">
+    <div class="form-field{% if field.widget_type == 'textarea' or field.name == 'source_url' or field.name == 'broadcast_records' or field.name == 'topic' %} wide{% endif %}">
       <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required">(필수)</span>{% endif %}</label>
       {{ field }}
       {% if field.help_text %}<p class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}

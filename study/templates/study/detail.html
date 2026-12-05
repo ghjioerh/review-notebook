@@ -1,4 +1,5 @@
 {% extends 'study/base.html' %}
+{% load static %}
 {% block title %}{{ entry.heading }} · 복습 노트{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'study:list' section.key %}">{{ section.label }} 목록</a>
@@ -43,6 +44,15 @@
       {% include 'study/field.html' with label='핵심 개선점' content=entry.improvements only %}
     </details>
     {% endif %}
+  {% elif section.key == 'wse' %}
+    {% include 'study/broadcast/log.html' with label='Whisper 대본' id='wse-transcript' raw_text=entry.transcript language='en' only %}
+    {% if entry.study_points or entry.expressions or entry.corrections %}
+    <section class="panel">
+      {% include 'study/field.html' with label='공부할 만한 내용' content=entry.study_points only %}
+      {% include 'study/field.html' with label='기억할 만한 표현' content=entry.expressions only %}
+      {% include 'study/field.html' with label='내 발화 교정' content=entry.corrections only %}
+    </section>
+    {% endif %}
   {% elif entry.example %}
     <details class="panel disclosure">
       <summary>예문 보기</summary>
@@ -76,4 +86,7 @@
     <a class="danger-link" href="{% url 'study:delete' section.key entry.pk %}">삭제</a>
   </div>
 </div>
+{% if section.key == 'wse' and entry.transcript %}
+<script defer src="{% static 'study/broadcast.js' %}"></script>
+{% endif %}
 {% endblock %}

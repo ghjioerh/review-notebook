@@ -14,7 +14,7 @@ from .daily_kanji_forms import (
     DailyKanjiSingleForm, QuizAnswerForm, StudyDateForm,
 )
 from .kanji_quiz import (
-    MAX_QUESTION_COUNT, SCOPES, get_card, grade, load_options, question_count,
+    DEFAULT_QUESTION_COUNT, MAX_QUESTION_COUNT, SCOPES, get_card, grade, load_options, question_count,
     question_options, quiz_scope, restore_round, sign_options, start_round,
 )
 from .models import DailyKanji, DailyKanjiExample, KanjiWord
@@ -187,20 +187,29 @@ def example_delete(request, pk, example_pk):
 @require_http_methods(["GET", "POST"])
 def test(request):
     scope = quiz_scope(request.GET.get("scope", "all"))
-    count = question_count(request.GET.get("count", ""))
+    requested_count = question_count(request.GET.get("count", ""))
     is_submission = request.method == "POST"
     round_token = (request.POST if is_submission else request.GET).get("round", "")
     quiz_round = restore_round(round_token) if round_token else None
-    if quiz_round is not None:
-        scope, count = quiz_round.scope, quiz_round.total
-    restart_query = urlencode({"scope": scope, "count": count})
     test_url = reverse("study:daily_kanji:test")
+    if quiz_round is not None:
+        scope = quiz_round.scope
+    elif is_submission or round_token:
+        messages.info(request, "테스트를 새로 시작했어요.")
+        restart_query = urlencode({"scope": scope, "count": min(requested_count or DEFAULT_QUESTION_COUNT, MAX_QUESTION_COUNT)})
+        return redirect(f"{test_url}?{restart_query}")
+    else:
+        quiz_round = start_round(scope, requested_count or DEFAULT_QUESTION_COUNT)
+
+    count = quiz_round.total if quiz_round else None
+    count_notice = ""
+    if not round_token and requested_count is not None and count is not None and requested_count > count:
+        if count < MAX_QUESTION_COUNT:
+            count_notice = f"현재 최대 {count}문제까지 출제할 수 있어요."
+        else:
+            count_notice = f"한 회차에 최대 {count}문제까지 출제할 수 있어요."
+    restart_query = urlencode({"scope": scope, "count": count or DEFAULT_QUESTION_COUNT})
     restart_url = f"{test_url}?{restart_query}"
-    if quiz_round is None:
-        if is_submission or round_token:
-            messages.info(request, "테스트를 새로 시작했어요.")
-            return redirect(restart_url)
-        quiz_round = start_round(scope, count)
     card = get_card(quiz_round.current, scope) if quiz_round else None
     if quiz_round and card is None:
         messages.info(request, "출제 범위의 기록이 바뀌어 테스트를 새로 시작했어요.")
@@ -231,7 +240,7 @@ def test(request):
     return render(request, "study/daily_kanji/test.html", {
         "card": card, "form": form, "results": results, "examples": examples,
         "scopes": SCOPES, "scope": scope, "next_query": next_query,
-        "count": count, "max_count": MAX_QUESTION_COUNT, "quiz_round": quiz_round,
+        "count": count, "default_count": DEFAULT_QUESTION_COUNT, "count_notice": count_notice, "quiz_round": quiz_round,
         "round_token": round_token, "finished": finished, "restart_url": restart_url,
         "source_label": dict(SCOPES)[card.source] if card else "", "option_token": option_token,
     })

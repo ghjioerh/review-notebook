@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator
 
-from .kana import HANGUL, display_reading
+from .kana import HANGUL, display_kanji_reading, display_reading
 
 
 class StudyEntry(models.Model):
@@ -74,6 +74,28 @@ class SpeakingQuestion(PracticeQuestion):
     @property
     def subtitle(self):
         return f"{self.time_limit}초 답변" if self.time_limit else "IH 연습"
+
+
+class WSELesson(StudyEntry):
+    class LessonType(models.TextChoices):
+        SPEAK_PLUS = "speak_plus", "스픽+"
+        EC = "ec", "EC"
+
+    section_key = "wse"
+    lesson_type = models.CharField("수업 종류", max_length=10, choices=LessonType)
+    topic = models.CharField("수업 주제", max_length=120, blank=True)
+    transcript = models.TextField("Whisper 대본", blank=True)
+    study_points = models.TextField("공부할 만한 내용", blank=True)
+    expressions = models.TextField("기억할 만한 표현", blank=True)
+    corrections = models.TextField("내 발화 교정", blank=True)
+
+    @property
+    def heading(self):
+        return self.topic or f"{self.get_lesson_type_display()} 수업"
+
+    @property
+    def subtitle(self):
+        return self.get_lesson_type_display() if self.topic else ""
 
 
 class Broadcast(models.Model):
@@ -186,11 +208,11 @@ class DailyKanji(models.Model):
 
     @property
     def on_reading_display(self):
-        return display_reading(self.japanese_on_reading)
+        return display_kanji_reading(self.japanese_on_reading)
 
     @property
     def kun_reading_display(self):
-        return display_reading(self.japanese_reading)
+        return display_kanji_reading(self.japanese_reading)
 
 
 class DailyKanjiExample(models.Model):

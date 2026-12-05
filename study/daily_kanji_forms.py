@@ -22,7 +22,7 @@ class StudyDateForm(forms.Form):
 class DailyKanjiForm(forms.ModelForm):
     class Meta:
         model = DailyKanji
-        fields = ("character", "korean_reading", "japanese_on_reading", "japanese_reading")
+        fields = ("character", "korean_reading", "japanese_reading", "japanese_on_reading")
         widgets = {
             "character": forms.TextInput(attrs={"placeholder": "山", "lang": "ja"}),
             "korean_reading": forms.TextInput(attrs={"placeholder": "뫼 산"}),
@@ -39,6 +39,8 @@ class DailyKanjiForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # The form validates Unicode code points, while HTML maxlength counts UTF-16 units.
         self.fields["character"].widget.attrs.pop("maxlength", None)
+        for field_name in ("japanese_on_reading", "japanese_reading"):
+            self.fields[field_name].widget.template_name = "study/daily_kanji/reading_widget.html"
         if self.instance.pk and not self.is_bound:
             self.initial.update(
                 japanese_on_reading=self.instance.on_reading_display,
@@ -47,15 +49,17 @@ class DailyKanjiForm(forms.ModelForm):
 
     def clean_character(self):
         character = normalize("NFKC", self.cleaned_data["character"])
+        if character == "ニ":
+            raise forms.ValidationError("‘ニ’는 가타카나예요. 숫자 2의 한자인 ‘二’를 입력해 주세요.")
         if character == "〇" or (len(character) == 1 and name(character, "").startswith("CJK UNIFIED IDEOGRAPH-")):
             return character
         raise forms.ValidationError("山처럼 한자 한 글자를 입력해 주세요.")
 
     def clean_japanese_on_reading(self):
-        return clean_hiragana(self.cleaned_data["japanese_on_reading"], multiple=True)
+        return clean_hiragana(self.cleaned_data["japanese_on_reading"], multiple=True, allow_absent=True)
 
     def clean_japanese_reading(self):
-        return clean_hiragana(self.cleaned_data["japanese_reading"], multiple=True)
+        return clean_hiragana(self.cleaned_data["japanese_reading"], multiple=True, allow_absent=True)
 
 
 class DailyKanjiEditForm(DailyKanjiForm):
@@ -73,8 +77,8 @@ class DailyKanjiSingleForm(DailyKanjiEditForm):
         }
         help_texts = {
             **DailyKanjiForm.Meta.help_texts,
-            "japanese_on_reading": "여러 음독은 한 줄에 하나씩 적으세요.",
-            "japanese_reading": "여러 훈독은 한 줄에 하나씩 적으세요.",
+            "japanese_on_reading": "여러 음독은 한 줄에 하나씩 적으세요. 음독이 없으면 입력칸의 화살표에서 ‘없음’을 고르세요.",
+            "japanese_reading": "여러 훈독은 한 줄에 하나씩 적으세요. 훈독이 없으면 입력칸의 화살표에서 ‘없음’을 고르세요.",
         }
 
     def __init__(self, *args, **kwargs):
@@ -117,10 +121,6 @@ DailyKanjiExampleFormSet = forms.formset_factory(
 
 
 class DailyKanjiBatch(forms.BaseFormSet):
-    def add_fields(self, form, index):
-        super().add_fields(form, index)
-        form.order_fields(("character", "korean_reading", "japanese_reading", "japanese_on_reading"))
-
     def clean(self):
         super().clean()
         if any(self.errors):

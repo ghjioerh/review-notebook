@@ -1,0 +1,15 @@
+<div class="kanji-reading-field">
+  {% if widget.type == 'text' %}
+    {% include 'django/forms/widgets/text.html' %}
+  {% else %}
+    {% include 'django/forms/widgets/textarea.html' %}
+  {% endif %}
+  <button type="button" class="kanji-reading-toggle" data-reading-toggle
+    aria-label="{% if 'japanese_on_reading' in widget.name %}일본어 음독{% else %}일본어 훈독{% endif %} 선택지"
+    aria-controls="{{ widget.attrs.id }}-reading-options" aria-expanded="false" hidden>
+    <span aria-hidden="true">▾</span>
+  </button>
+  <div id="{{ widget.attrs.id }}-reading-options" class="kanji-reading-options" hidden>
+    <button type="button" data-reading-choice="없음">없음</button>
+  </div>
+</div>

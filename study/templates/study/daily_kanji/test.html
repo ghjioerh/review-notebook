@@ -1,4 +1,5 @@
 {% extends 'study/base.html' %}
+{% load static %}
 {% block title %}한자 테스트 · 복습 노트{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'study:daily_kanji:list' %}">데일리 한자 목록</a>
@@ -11,9 +12,20 @@
       {% endfor %}
     </select>
   </div>
-  <div><label for="quiz-count">문제 수</label><input class="quiz-count" type="number" name="count" id="quiz-count" min="1" max="{{ max_count }}" value="{{ count }}" inputmode="numeric" required></div>
+  <div><label for="quiz-count">문제 수</label><input class="quiz-count" type="number" name="count" id="quiz-count" min="1" value="{{ count|default_if_none:'' }}" placeholder="{{ default_count }}" inputmode="numeric"></div>
   <button class="button secondary" type="submit">테스트 시작</button>
 </form>
+{% if count_notice %}
+<p class="message reading-column" id="quiz-count-notice" role="status">{{ count_notice }}</p>
+<dialog class="panel quiz-count-dialog" id="quiz-count-dialog" aria-labelledby="quiz-count-heading" aria-describedby="quiz-count-description">
+  <h2 id="quiz-count-heading">문제 수를 조정했어요</h2>
+  <p id="quiz-count-description">{{ count_notice }}</p>
+  <form method="dialog" class="detail-actions">
+    <button class="button primary" type="submit" autofocus>확인</button>
+  </form>
+</dialog>
+<script defer src="{% static 'study/kanji-quiz-count.js' %}"></script>
+{% endif %}
 {% if card %}
 <section class="panel reading-column quiz-card" aria-labelledby="quiz-heading">
   <div class="quiz-prompt">

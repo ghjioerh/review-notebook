@@ -176,6 +176,10 @@ select[multiple] { background-image: none; }
 .batch-row { border: 0; border-top: 1px solid var(--line); min-width: 0; padding: 12px 0; margin: 0; }
 .batch-row:last-of-type { border-bottom: 1px solid var(--line); }
 .daily-batch > .help { margin: 0 0 14px; }
+.batch-row-fields { display: flex; align-items: start; gap: 10px; }
+.batch-row-fields .batch-fields { flex: 1; min-width: 0; }
+.batch-row-remove { flex: none; margin-top: 1.7rem; padding-inline: 0; }
+.batch-row-remove[hidden] { display: none; }
 .batch-fields { display: grid; grid-template-columns: minmax(76px, .36fr) 1fr 1fr 1fr; gap: 10px; }
 .batch-fields > div { min-width: 0; }
 .kanji-example-list { padding: 0; margin: 0; list-style: none; }

@@ -6,7 +6,8 @@
   <form class="filter" method="get" role="search" aria-label="저장한 한자와 단어 조회">
     <div class="filter-search">
       <label for="lookup-query">일본어 표기</label>
-      <input id="lookup-query" type="search" name="q" value="{{ query }}" placeholder="食 또는 食事" maxlength="120" lang="ja" required>
+      {# Use the default Windows IME input scope for Japanese text entry. #}
+      <input id="lookup-query" type="text" role="searchbox" name="q" value="{{ query }}" placeholder="食 또는 食事" maxlength="120" lang="ja" enterkeyhint="search" required>
     </div>
     <button class="button primary" type="submit">조회</button>
   </form>

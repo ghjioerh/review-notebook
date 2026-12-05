@@ -9,6 +9,9 @@ from .kanji_quiz import answer_fields
 from .models import DailyKanji, DailyKanjiExample
 
 
+DUPLICATE_CHARACTER_MESSAGE = "이미 기록한 한자예요. 기존 기록을 수정해 주세요."
+
+
 class StudyDateForm(forms.Form):
     date = forms.DateField(
         label="학습 날짜", initial=timezone.localdate,
@@ -80,6 +83,18 @@ class DailyKanjiSingleForm(DailyKanjiEditForm):
             for name in ("japanese_on_reading", "japanese_reading"):
                 self.initial[name] = self.initial[name].replace(", ", "\n")
 
+    def character_exists(self):
+        character = self.cleaned_data.get("character")
+        if not character or character == self.initial.get("character"):
+            return False
+        return DailyKanji.objects.filter(character=character).exists()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.character_exists():
+            self.add_error("character", DUPLICATE_CHARACTER_MESSAGE)
+        return cleaned_data
+
 
 class DailyKanjiExampleForm(forms.ModelForm):
     class Meta:
@@ -102,6 +117,10 @@ DailyKanjiExampleFormSet = forms.formset_factory(
 
 
 class DailyKanjiBatch(forms.BaseFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        form.order_fields(("character", "korean_reading", "japanese_reading", "japanese_on_reading"))
+
     def clean(self):
         super().clean()
         if any(self.errors):

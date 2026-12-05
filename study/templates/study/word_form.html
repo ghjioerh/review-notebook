@@ -5,7 +5,7 @@
 <header class="page-header"><div><h1>단어 {% if entry %}수정{% else %}등록{% endif %}</h1></div></header>
 <form method="post" class="panel editor reading-column">
   {% csrf_token %}
-  {% include 'study/form_fields.html' with form=form fields=core_fields only %}
+  {% include 'study/form_fields.html' with form=form fields=core_fields stacked=True only %}
   <details class="entry-extra disclosure"{% if extra_open %} open{% endif %}>
     <summary>학습 날짜·방송 연결·메모</summary>
     {% include 'study/form_fields.html' with form=form fields=extra_fields skip_non_field_errors=True only %}

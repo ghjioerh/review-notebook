@@ -5,11 +5,7 @@
 <section class="panel reading-column" aria-labelledby="kanji-character">
   <div class="daily-detail-grid">
     <h1 class="daily-detail-character" id="kanji-character" lang="ja">{{ entry.character }}</h1>
-    <dl class="daily-detail-readings">
-      <div><dt>한국어 훈음</dt><dd>{{ entry.korean_reading }}</dd></div>
-      <div><dt>일본어 음독</dt><dd>{{ entry.on_reading_display|default:'미입력' }}</dd></div>
-      <div><dt>일본어 훈독</dt><dd>{{ entry.kun_reading_display }}</dd></div>
-    </dl>
+    {% include 'study/daily_kanji/readings.html' with entry=entry only %}
   </div>
   <div class="daily-detail-actions">
     <p class="entry-meta">학습 날짜 · <time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:'Y.m.d' }}</time></p>

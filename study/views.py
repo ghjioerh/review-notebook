@@ -11,8 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from .forms import JLPTForm, KanjiForm, SpeakingForm
-from .models import Broadcast, DailyKanji, JLPTQuestion, KanjiWord, SpeakingQuestion
+from .forms import DUPLICATE_WORD_MESSAGE, JLPTForm, KanjiForm, SpeakingForm
+from .models import Broadcast, DailyKanji, DailyKanjiExample, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 @dataclass(frozen=True)
@@ -81,6 +81,19 @@ def entries(request, section_key):
     })
 
 
+@require_GET
+def kanji_lookup(request):
+    query = request.GET.get("q", "").strip()
+    context = {"query": query}
+    if query:
+        context.update(
+            characters=DailyKanji.objects.filter(character=normalize("NFKC", query)).prefetch_related("examples"),
+            words=KanjiWord.objects.filter(word=query),
+            examples=DailyKanjiExample.objects.filter(word=query).select_related("kanji"),
+        )
+    return render(request, "study/kanji_lookup.html", context)
+
+
 def word_character_links(word):
     # Keep an ideograph and its optional variation selector together on screen.
     glyphs = re.findall(r".[\ufe00-\ufe0f\U000e0100-\U000e01ef]*", word, flags=re.DOTALL)
@@ -122,7 +135,7 @@ def edit_entry(request, section_key, pk=None):
         except IntegrityError:
             if not isinstance(form, KanjiForm) or not form.duplicates().exists():
                 raise
-            form.add_error("word", "같은 단어, 발음, 뜻이 이미 단어장에 있어요.")
+            form.add_error("word", DUPLICATE_WORD_MESSAGE)
         else:
             messages.success(request, "학습 기록을 저장했어요.")
             return redirect(saved)

@@ -135,8 +135,8 @@ class BroadcastStudyNote(models.Model):
 
 class KanjiWord(StudyEntry):
     section_key = "kanji"
-    word = models.CharField("한자 단어", max_length=100)
-    reading = models.CharField("히라가나 표기", max_length=120)
+    word = models.CharField("한자 단어", max_length=120)
+    reading = models.CharField("히라가나 표기", max_length=160)
     meaning = models.CharField("한국어 뜻", max_length=200)
     example = models.TextField("짧은 예문", blank=True)
     broadcast = models.CharField("방송 이름", max_length=140, blank=True)
@@ -176,6 +176,7 @@ class DailyKanji(models.Model):
 
     class Meta:
         ordering = ["-date", "pk"]
+        indexes = [models.Index(fields=["character"], name="daily_kanji_character_idx")]
         constraints = [
             models.UniqueConstraint(fields=("date", "character"), name="unique_daily_kanji_date_character"),
         ]

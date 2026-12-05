@@ -108,11 +108,14 @@ def get_card(key, scope):
 
 
 def start_round(scope, count):
-    keys = [
-        f"{source}:{pk}"
-        for source, model in SOURCES.items() if scope in {"all", source}
-        for pk in model.objects.order_by().values_list("pk", flat=True)
-    ]
+    keys = []
+    for source, model in SOURCES.items():
+        if scope not in {"all", source}:
+            continue
+        entries = model.objects.order_by()
+        if scope == "all" and source == "example":
+            entries = entries.exclude(word__in=KanjiWord.objects.order_by().values("word"))
+        keys.extend(f"{source}:{pk}" for pk in entries.values_list("pk", flat=True))
     if not keys:
         return None
     order = []

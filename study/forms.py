@@ -5,6 +5,7 @@ from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, Spea
 
 
 WORD_INPUT_FIELDS = ("word", "reading", "meaning")
+DUPLICATE_WORD_MESSAGE = "이 표기의 단어가 이미 단어장에 있어요. 기존 기록을 수정해 주세요."
 
 
 class StudyForm(forms.ModelForm):
@@ -77,15 +78,21 @@ class KanjiForm(StudyForm):
             raise
 
     def duplicates(self):
-        keys = ("word", "reading", "meaning")
-        if not all(self.cleaned_data.get(key) for key in keys):
+        word = self.cleaned_data.get("word")
+        if not word:
             return KanjiWord.objects.none()
-        return KanjiWord.objects.filter(**{key: self.cleaned_data[key] for key in keys}).exclude(pk=self.instance.pk)
+        matches = KanjiWord.objects.filter(word=word)
+        if self.instance.pk and word == self.initial["word"]:
+            # Older records with the same spelling can still retain distinct readings or meanings.
+            return matches.filter(
+                reading=self.cleaned_data.get("reading"), meaning=self.cleaned_data.get("meaning"),
+            ).exclude(pk=self.instance.pk)
+        return matches
 
     def clean(self):
         cleaned_data = super().clean()
         if self.duplicates().exists():
-            self.add_error("word", "같은 단어, 발음, 뜻이 이미 단어장에 있어요.")
+            self.add_error("word", DUPLICATE_WORD_MESSAGE)
         return cleaned_data
 
 

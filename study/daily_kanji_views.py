@@ -10,14 +10,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .daily_kanji_forms import (
-    DailyKanjiExampleForm, DailyKanjiExampleFormSet, DailyKanjiFormSet,
+    DUPLICATE_CHARACTER_MESSAGE, DailyKanjiExampleForm, DailyKanjiExampleFormSet, DailyKanjiFormSet,
     DailyKanjiSingleForm, QuizAnswerForm, StudyDateForm,
 )
 from .kanji_quiz import (
     MAX_QUESTION_COUNT, SCOPES, get_card, grade, load_options, question_count,
     question_options, quiz_scope, restore_round, sign_options, start_round,
 )
-from .models import DailyKanji, DailyKanjiExample
+from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
 @require_GET
@@ -51,12 +51,12 @@ def detail(request, pk):
     return render(request, "study/daily_kanji/detail.html", {"entry": entry})
 
 
-def mark_existing_characters(date, filled_forms):
+def mark_existing_characters(filled_forms):
     characters = [form.cleaned_data["character"] for form in filled_forms]
-    existing = set(DailyKanji.objects.filter(date=date, character__in=characters).values_list("character", flat=True))
+    existing = set(DailyKanji.objects.filter(character__in=characters).values_list("character", flat=True))
     for form in filled_forms:
         if form.cleaned_data["character"] in existing:
-            form.add_error("character", "이 날짜에 이미 기록한 한자예요.")
+            form.add_error("character", DUPLICATE_CHARACTER_MESSAGE)
     return bool(existing)
 
 
@@ -70,12 +70,12 @@ def create(request):
     if request.method == "POST" and date_valid and entries_valid:
         date = date_form.cleaned_data["date"]
         filled_forms = [form for form in formset if form.cleaned_data]
-        if not mark_existing_characters(date, filled_forms):
+        if not mark_existing_characters(filled_forms):
             records = [DailyKanji(date=date, **form.cleaned_data) for form in filled_forms]
             try:
                 DailyKanji.objects.bulk_create(records)
             except IntegrityError:
-                if not mark_existing_characters(date, filled_forms):
+                if not mark_existing_characters(filled_forms):
                     raise
             else:
                 messages.success(request, f"한자 {len(records)}개를 저장했어요.")
@@ -83,6 +83,19 @@ def create(request):
     return render(request, "study/daily_kanji/create.html", {
         "date_form": date_form, "formset": formset,
     })
+
+
+def add_example_words_to_wordbook(examples, date):
+    by_spelling = {}
+    for example in examples:
+        by_spelling.setdefault(example.word, example)
+    if not by_spelling:
+        return
+    existing = set(KanjiWord.objects.filter(word__in=by_spelling).values_list("word", flat=True))
+    KanjiWord.objects.bulk_create([
+        KanjiWord(word=word, reading=example.reading, meaning=example.meaning, date=date)
+        for word, example in by_spelling.items() if word not in existing
+    ])
 
 
 @require_http_methods(["GET", "POST"])
@@ -97,16 +110,15 @@ def create_one(request):
             try:
                 with transaction.atomic():
                     entry = form.save()
-                    DailyKanjiExample.objects.bulk_create([
+                    saved_examples = DailyKanjiExample.objects.bulk_create([
                         DailyKanjiExample(kanji=entry, **example.cleaned_data)
                         for example in examples if example.cleaned_data
                     ])
+                    add_example_words_to_wordbook(saved_examples, entry.date)
             except IntegrityError:
-                if not DailyKanji.objects.filter(
-                    date=form.cleaned_data["date"], character=form.cleaned_data["character"],
-                ).exists():
+                if not form.character_exists():
                     raise
-                form.add_error("character", "이 날짜에 이미 기록한 한자예요.")
+                form.add_error("character", DUPLICATE_CHARACTER_MESSAGE)
             else:
                 messages.success(request, "한자 기록을 저장했어요.")
                 return redirect("study:daily_kanji:detail", pk=entry.pk)
@@ -122,9 +134,9 @@ def edit(request, pk):
             form.save()
         except IntegrityError:
             duplicate = DailyKanji.objects.filter(date=entry.date, character=entry.character).exclude(pk=pk)
-            if not duplicate.exists():
+            if not form.character_exists() and not duplicate.exists():
                 raise
-            form.add_error("character", "이 날짜에 이미 기록한 한자예요.")
+            form.add_error("character", DUPLICATE_CHARACTER_MESSAGE)
         else:
             messages.success(request, "한자 기록을 수정했어요.")
             return redirect("study:daily_kanji:detail", pk=entry.pk)
@@ -149,7 +161,9 @@ def example_form(request, pk, example_pk=None):
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.kanji = entry
-        saved.save()
+        with transaction.atomic():
+            saved.save()
+            add_example_words_to_wordbook([saved], entry.date)
         messages.success(request, "예제 단어를 저장했어요.")
         if example is None and request.POST.get("action") == "add_another":
             return redirect("study:daily_kanji:example_create", pk=entry.pk)

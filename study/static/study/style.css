@@ -98,6 +98,7 @@ textarea { resize: vertical; line-height: 1.55; }
 .danger-link { color: var(--danger); margin-left: auto; font-size: .875rem; }
 .message { margin-bottom: 18px; border-radius: 9px; background: var(--green-pale); padding: 10px 14px; color: var(--green-deep); }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.fields-stacked { grid-template-columns: minmax(0, 1fr); }
 .form-field.wide { grid-column: 1 / -1; }
 .help, .required { color: var(--muted); font-size: .875rem; font-weight: 500; }
 .help { margin-top: 5px; }

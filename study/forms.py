@@ -1,7 +1,7 @@
 from django import forms
 
 from .kana import clean_hiragana
-from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion, WSELesson
+from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 WORD_INPUT_FIELDS = ("word", "reading", "meaning")
@@ -38,24 +38,6 @@ class SpeakingForm(StudyForm):
             "title", "date", "time_limit", "prompt", "my_answer", "feedback", "sample_answer",
             "improvements", "notes", "source_url",
         )
-
-
-class WSELessonForm(StudyForm):
-    transcript = forms.CharField(label="Whisper 대본", strip=False, required=False, widget=forms.Textarea)
-
-    class Meta(StudyForm.Meta):
-        model = WSELesson
-        fields = ("lesson_type", "date", "topic", "transcript", "study_points", "expressions", "corrections")
-        labels = {"date": "수업 날짜"}
-        widgets = {
-            **StudyForm.Meta.widgets,
-            "topic": forms.TextInput(attrs={"placeholder": "예: Giving advice at work"}),
-            "corrections": forms.Textarea(attrs={"placeholder": "내가 말한 문장\n추천 표현\n교정 이유"}),
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["transcript"].widget.attrs.update(rows=12, placeholder="Whisper로 받아쓴 수업 대본을 붙여 넣으세요.")
 
 
 class KanjiForm(StudyForm):

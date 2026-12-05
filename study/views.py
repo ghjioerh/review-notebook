@@ -11,8 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from .forms import DUPLICATE_WORD_MESSAGE, JLPTForm, KanjiForm, SpeakingForm, WSELessonForm
-from .models import Broadcast, DailyKanji, DailyKanjiExample, JLPTQuestion, KanjiWord, SpeakingQuestion, WSELesson
+from .forms import DUPLICATE_WORD_MESSAGE, JLPTForm, KanjiForm, SpeakingForm
+from .models import Broadcast, DailyKanji, DailyKanjiExample, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,6 @@ SECTIONS = {
                 ("title", "prompt", "level", "choices_text", "my_answer", "correct_answer", "explanation", "script", "notes")),
         Section("speaking", "토익스피킹", "EN", "IH 연습 문제와 내 답변, 교정 내용", SpeakingQuestion, SpeakingForm,
                 ("title", "prompt", "my_answer", "feedback", "sample_answer", "improvements", "notes")),
-        Section("wse", "WSE 수업", "WSE", "스픽+·EC 수업 대본과 표현, 내 발화 교정", WSELesson, WSELessonForm,
-                ("topic", "transcript", "study_points", "expressions", "corrections")),
         Section("kanji", "단어장", "字", "직접 등록한 단어와 방송에서 익힌 단어", KanjiWord, KanjiForm,
                 ("word", "reading", "meaning", "example", "broadcast", "notes")),
     )
@@ -47,19 +45,12 @@ def get_section(key):
     return SECTIONS[key]
 
 
-def summary_entries(section):
-    entries = section.model.objects.all()
-    if section.model is WSELesson:
-        return entries.only("date", "updated_at", "reviewed_at", "topic", "lesson_type")
-    return entries
-
-
 @require_GET
 def dashboard(request):
     summaries = []
     recent = []
     for section in SECTIONS.values():
-        entries = summary_entries(section)
+        entries = section.model.objects.all()
         counts = entries.aggregate(total=Count("pk"), pending=Count("pk", filter=Q(reviewed_at__isnull=True)))
         summaries.append({"section": section, **counts})
         recent.extend((section, entry) for entry in entries[:5])
@@ -76,15 +67,7 @@ def entries(request, section_key):
     section = get_section(section_key)
     query = request.GET.get("q", "").strip()[:120]
     status = request.GET.get("status", "")
-    queryset = summary_entries(section)
-    context = {"section": section, "query": query, "status": status}
-    if section.model is WSELesson:
-        lesson_type = request.GET.get("lesson_type", "")
-        if lesson_type in WSELesson.LessonType.values:
-            queryset = queryset.filter(lesson_type=lesson_type)
-        else:
-            lesson_type = ""
-        context.update(lesson_types=WSELesson.LessonType.choices, lesson_type=lesson_type)
+    queryset = section.model.objects.all()
     if query:
         matches = Q()
         for field in section.search_fields:
@@ -92,8 +75,10 @@ def entries(request, section_key):
         queryset = queryset.filter(matches)
     if status in {"pending", "reviewed"}:
         queryset = queryset.filter(reviewed_at__isnull=(status == "pending"))
-    context["page"] = Paginator(queryset, 15).get_page(request.GET.get("page"))
-    return render(request, "study/list.html", context)
+    return render(request, "study/list.html", {
+        "section": section, "query": query, "status": status,
+        "page": Paginator(queryset, 15).get_page(request.GET.get("page")),
+    })
 
 
 @require_GET

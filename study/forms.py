@@ -1,11 +1,11 @@
 from django import forms
 
-from .kana import clean_hiragana
+from .kana import clean_hiragana, display_reading
 from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
 WORD_INPUT_FIELDS = ("word", "reading", "meaning")
-DUPLICATE_WORD_MESSAGE = "이 표기의 단어가 이미 단어장에 있어요. 기존 기록을 수정해 주세요."
+DUPLICATE_WORD_MESSAGE = "표기와 히라가나 읽기가 모두 같은 단어가 이미 단어장에 있어요. 기존 기록을 수정해 주세요."
 
 
 class StudyForm(forms.ModelForm):
@@ -55,6 +55,7 @@ class KanjiForm(StudyForm):
         }
         help_texts = {
             "word": "한자, 히라가나, 가타카나 표기를 그대로 입력하세요.",
+            "reading": "‘空く’의 ‘あく’와 ‘すく’처럼 읽기가 다르면 따로 등록할 수 있어요.",
             "broadcast_records": "같은 단어를 여러 방송에 연결하려면 Ctrl(Windows) 또는 Command(Mac)를 누르고 선택하세요.",
         }
 
@@ -70,24 +71,24 @@ class KanjiForm(StudyForm):
 
     def clean_reading(self):
         reading = self.cleaned_data["reading"]
-        try:
-            return clean_hiragana(reading)
-        except forms.ValidationError:
-            if self.instance.pk and reading == self.instance.reading:
-                return reading
-            raise
+        if self.instance.pk and reading in (self.instance.reading, self.instance.reading_display):
+            return self.instance.reading
+        return clean_hiragana(reading)
 
     def duplicates(self):
         word = self.cleaned_data.get("word")
-        if not word:
+        reading = self.cleaned_data.get("reading")
+        if not word or not reading:
             return KanjiWord.objects.none()
         matches = KanjiWord.objects.filter(word=word)
-        if self.instance.pk and word == self.initial["word"]:
-            # Older records with the same spelling can still retain distinct readings or meanings.
-            return matches.filter(
-                reading=self.cleaned_data.get("reading"), meaning=self.cleaned_data.get("meaning"),
-            ).exclude(pk=self.instance.pk)
-        return matches
+        if self.instance.pk:
+            matches = matches.exclude(pk=self.instance.pk)
+            if (word, reading) == (self.initial.get("word"), self.initial.get("reading")):
+                # Records allowed by earlier versions can still keep their meanings.
+                return matches.filter(reading=reading, meaning=self.cleaned_data.get("meaning"))
+        reading_display = display_reading(reading)
+        duplicate_ids = [entry.pk for entry in matches.only("reading") if entry.reading_display == reading_display]
+        return matches.filter(pk__in=duplicate_ids)
 
     def clean(self):
         cleaned_data = super().clean()

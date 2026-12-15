@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from .forms import WORD_INPUT_FIELDS
-from .kana import clean_hiragana
+from .kana import clean_hiragana, clean_kanji_reading
 from .kanji_quiz import answer_fields
 from .models import DailyKanji, DailyKanjiExample
 
@@ -56,10 +56,10 @@ class DailyKanjiForm(forms.ModelForm):
         raise forms.ValidationError("山처럼 한자 한 글자를 입력해 주세요.")
 
     def clean_japanese_on_reading(self):
-        return clean_hiragana(self.cleaned_data["japanese_on_reading"], multiple=True, allow_absent=True)
+        return clean_kanji_reading(self.cleaned_data["japanese_on_reading"])
 
     def clean_japanese_reading(self):
-        return clean_hiragana(self.cleaned_data["japanese_reading"], multiple=True, allow_absent=True)
+        return clean_kanji_reading(self.cleaned_data["japanese_reading"])
 
 
 class DailyKanjiEditForm(DailyKanjiForm):
@@ -77,8 +77,8 @@ class DailyKanjiSingleForm(DailyKanjiEditForm):
         }
         help_texts = {
             **DailyKanjiForm.Meta.help_texts,
-            "japanese_on_reading": "여러 음독은 한 줄에 하나씩 적으세요. 음독이 없으면 입력칸의 화살표에서 ‘없음’을 고르세요.",
-            "japanese_reading": "여러 훈독은 한 줄에 하나씩 적으세요. 훈독이 없으면 입력칸의 화살표에서 ‘없음’을 고르세요.",
+            "japanese_on_reading": "여러 음독은 한 줄에 하나씩 적으세요. ‘（かい）’처럼 괄호를 쓸 수 있고, 음독이 없으면 화살표에서 ‘없음’을 고르세요.",
+            "japanese_reading": "여러 훈독은 한 줄에 하나씩 적으세요. ‘ひら（く）’처럼 괄호를 쓸 수 있고, 훈독이 없으면 화살표에서 ‘없음’을 고르세요.",
         }
 
     def __init__(self, *args, **kwargs):

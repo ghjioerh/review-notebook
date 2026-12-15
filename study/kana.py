@@ -5,7 +5,12 @@ from django.core.exceptions import ValidationError
 
 
 READING_SEPARATOR = re.compile(r"[,、;/|\n]+")
-HIRAGANA = re.compile(r"[ぁ-ゖゝゞー]+")
+KANJI_READING_SEPARATOR = re.compile(r"[,、・;/|\n]+")
+HIRAGANA_CHAR = r"[ぁ-ゖゝゞー]"
+HIRAGANA = re.compile(rf"{HIRAGANA_CHAR}+")
+KANJI_READING_UNIT = rf"(?:{HIRAGANA_CHAR}|\({HIRAGANA_CHAR}+\))"
+KANJI_READING = re.compile(rf"{KANJI_READING_UNIT}+(?:\.{KANJI_READING_UNIT}+)*")
+WIDE_PARENTHESES = str.maketrans("()", "（）")
 HANGUL = re.compile(r"[가-힣ㄱ-ㅎㅏ-ㅣ]")
 KATAKANA_TO_HIRAGANA = str.maketrans({chr(code): chr(code - 0x60) for code in range(0x30A1, 0x30F7)})
 ABSENT_READING = "없음"
@@ -16,22 +21,31 @@ def to_hiragana(text):
     return normalize("NFKC", text).translate(KATAKANA_TO_HIRAGANA).strip()
 
 
-def clean_hiragana(value, *, multiple=False, allow_absent=False):
+def clean_hiragana(value):
     text = to_hiragana(value)
-    if allow_absent and text in ABSENT_READING_MARKERS:
+    if not HIRAGANA.fullmatch(text):
+        raise ValidationError("단어의 발음을 히라가나로 입력해 주세요.")
+    return text
+
+
+def clean_kanji_reading(value):
+    text = to_hiragana(value)
+    if text in ABSENT_READING_MARKERS:
         return ABSENT_READING
-    parts = [part.strip() for part in READING_SEPARATOR.split(text) if part.strip()] if multiple else [text]
-    if not parts or not all(HIRAGANA.fullmatch(part) for part in parts):
-        if allow_absent:
-            raise ValidationError("히라가나로 적어 주세요. 읽기가 없으면 ‘없음’이나 ‘-’를 입력해 주세요.")
-        message = "히라가나를 입력하고, 읽기가 여러 개면 쉼표나 새 줄로 구분해 주세요." if multiple else "단어의 발음을 히라가나로 입력해 주세요."
-        raise ValidationError(message)
-    return ", ".join(dict.fromkeys(parts))
+    parts = [part.strip() for part in KANJI_READING_SEPARATOR.split(text) if part.strip()]
+    if not parts or not all(KANJI_READING.fullmatch(part) for part in parts):
+        raise ValidationError("히라가나로 적어 주세요. 괄호는 ‘ひら（く）’처럼 짝을 맞추고, 읽기가 없으면 ‘없음’이나 ‘-’를 입력해 주세요.")
+    return ", ".join(dict.fromkeys(part.translate(WIDE_PARENTHESES) for part in parts))
 
 
-def display_reading(text):
+def display_reading(text, *, keep_kanji_notation=False):
     readings = []
-    for part in READING_SEPARATOR.split(to_hiragana(text)):
+    separator = KANJI_READING_SEPARATOR if keep_kanji_notation else READING_SEPARATOR
+    for part in separator.split(to_hiragana(text)):
+        part = part.strip()
+        if keep_kanji_notation and KANJI_READING.fullmatch(part):
+            readings.append(part.translate(WIDE_PARENTHESES))
+            continue
         # Mixed-script entries sometimes put the other notation in parentheses.
         without_parentheses = part.replace("(", "").replace(")", "").strip()
         if HIRAGANA.fullmatch(without_parentheses):
@@ -49,4 +63,4 @@ def display_reading(text):
 def display_kanji_reading(text):
     if text in ABSENT_READING_MARKERS:
         return ABSENT_READING
-    return display_reading(text)
+    return display_reading(text, keep_kanji_notation=True)

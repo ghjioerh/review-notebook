@@ -20,7 +20,7 @@
 {% if page.object_list %}
   <p class="result-count">{{ page.paginator.count }}개 기록</p>
   <ul class="entry-list">
-    {% for entry in page %}{% include 'study/entry_row.html' with entry_section=section entry=entry only %}{% endfor %}
+    {% for entry in page %}{% include 'study/entry_row.html' with entry_section=section entry=entry show_word_preview=True only %}{% endfor %}
   </ul>
   {% if page.has_other_pages %}
   <nav class="pagination" aria-label="페이지">

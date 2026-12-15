@@ -1,11 +1,11 @@
 import re
 from dataclasses import dataclass
-from random import sample, shuffle
+from random import choice, sample, shuffle
 from unicodedata import normalize
 
 from django.core import signing
 
-from .kana import ABSENT_READING_MARKERS, READING_SEPARATOR, display_reading, to_hiragana
+from .kana import ABSENT_READING_MARKERS, READING_SEPARATOR, display_kanji_reading, display_reading, to_hiragana
 from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
@@ -114,17 +114,20 @@ def start_round(scope, count):
     for source, model in SOURCES.items():
         if scope not in {"all", source}:
             continue
-        prompt_field = "character" if source == "daily" else "word"
-        for pk, prompt in model.objects.values_list("pk", prompt_field).iterator():
+        fields = ("character",) if source == "daily" else ("word", "reading")
+        for pk, prompt, *readings in model.objects.values_list("pk", *fields).iterator():
             spelling = normalize("NFKC", prompt).strip()
             if not spelling:
                 continue
-            # Source order gives the daily entry or wordbook priority over example copies.
-            keys_by_prompt.setdefault(spelling, f"{source}:{pk}")
-    keys = list(keys_by_prompt.values())
-    if not keys:
+            variants = keys_by_prompt.setdefault(spelling, {})
+            if None in variants:
+                continue  # The daily kanji record takes precedence over words with the same spelling.
+            reading = display_reading(readings[0]) if readings else None
+            variants.setdefault(reading, f"{source}:{pk}")
+    if not keys_by_prompt:
         return None
-    return QuizRound(scope, sample(keys, min(count, len(keys), MAX_QUESTION_COUNT)))
+    groups = sample(list(keys_by_prompt.values()), min(count, len(keys_by_prompt), MAX_QUESTION_COUNT))
+    return QuizRound(scope, [choice(tuple(variants.values())) for variants in groups])
 
 
 def normalized_answer(text):
@@ -139,6 +142,7 @@ def acceptable_answers(text, *, accept_parentheses=False, accept_korean_meaning=
         if accept_parentheses:
             variants.update(PARENTHESES.findall(phrase))
             variants.add(PARENTHESES.sub("", phrase))
+            variants.add(phrase.replace("(", "").replace(")", "").replace(".", ""))
         if accept_korean_meaning:
             # A saved Korean meaning-and-sound pair such as '큰 대' can be answered with '큰'.
             pair = re.fullmatch(r"(.+)\s+[가-힣]", phrase.strip())
@@ -160,17 +164,27 @@ def answer_fields(card):
 
 
 def displayed_answer(card, field, value):
-    return display_reading(value) if field != "meaning" else value
+    if field == "meaning":
+        return value
+    if card.source == "daily":
+        return display_kanji_reading(value)
+    return display_reading(value)
 
 
 def question_options(card):
     model = SOURCES[card.source]
     daily = card.source == "daily"
+    same_spelling_words = [] if daily else [
+        word for source in (KanjiWord, DailyKanjiExample)
+        for word in source.objects.filter(word=card.prompt).values("meaning", "reading")
+    ]
     options = {}
     for field, _, expected in answer_fields(card):
         expected_display = displayed_answer(card, field, expected)
         matching = {"accept_parentheses": field != "meaning", "accept_korean_meaning": daily and field == "meaning"}
         seen = acceptable_answers(expected, **matching) | acceptable_answers(expected_display, **matching)
+        for word in same_spelling_words:
+            seen.update(acceptable_answers(displayed_answer(card, field, word[field]), **matching))
         labels = [expected_display]
         column = SOURCE_FIELDS[card.source][field]
         prompt_column = "character" if daily else "word"

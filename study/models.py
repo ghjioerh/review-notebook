@@ -165,7 +165,7 @@ class KanjiWord(StudyEntry):
 
 
 class DailyKanji(models.Model):
-    DAILY_GOAL = 5
+    DAILY_GOAL = 10
 
     date = models.DateField("학습 날짜", default=timezone.localdate)
     character = models.CharField("한자", max_length=1)

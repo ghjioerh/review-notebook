@@ -17,7 +17,7 @@ from .kanji_quiz import (
     DEFAULT_QUESTION_COUNT, MAX_QUESTION_COUNT, SCOPES, get_card, grade, load_options, question_count,
     question_options, quiz_scope, restore_round, sign_options, start_round,
 )
-from .kana import display_reading
+from .kana import word_reading_key
 from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
@@ -89,12 +89,12 @@ def create(request):
 def add_example_words_to_wordbook(examples, date):
     by_word_and_reading = {}
     for example in examples:
-        by_word_and_reading.setdefault((example.word, example.reading), example)
+        by_word_and_reading.setdefault((example.word, word_reading_key(example.reading)), example)
     if not by_word_and_reading:
         return
     spellings = {word for word, _ in by_word_and_reading}
     existing = {
-        (word, display_reading(reading))
+        (word, word_reading_key(reading))
         for word, reading in KanjiWord.objects.filter(word__in=spellings).values_list("word", "reading")
     }
     KanjiWord.objects.bulk_create([

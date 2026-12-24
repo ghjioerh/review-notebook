@@ -5,7 +5,9 @@ from unicodedata import normalize
 
 from django.core import signing
 
-from .kana import ABSENT_READING_MARKERS, READING_SEPARATOR, display_kanji_reading, display_reading, to_hiragana
+from .kana import (
+    ABSENT_READING_MARKERS, READING_SEPARATOR, display_kanji_reading, display_reading, to_hiragana, word_reading_key,
+)
 from .models import DailyKanji, DailyKanjiExample, KanjiWord
 
 
@@ -122,7 +124,7 @@ def start_round(scope, count):
             variants = keys_by_prompt.setdefault(spelling, {})
             if None in variants:
                 continue  # The daily kanji record takes precedence over words with the same spelling.
-            reading = display_reading(readings[0]) if readings else None
+            reading = word_reading_key(readings[0]) if readings else None
             variants.setdefault(reading, f"{source}:{pk}")
     if not keys_by_prompt:
         return None

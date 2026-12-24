@@ -1,6 +1,6 @@
 from django import forms
 
-from .kana import clean_hiragana, display_reading
+from .kana import clean_hiragana, word_reading_key
 from .models import Broadcast, BroadcastStudyNote, JLPTQuestion, KanjiWord, SpeakingQuestion
 
 
@@ -55,7 +55,7 @@ class KanjiForm(StudyForm):
         }
         help_texts = {
             "word": "한자, 히라가나, 가타카나 표기를 그대로 입력하세요.",
-            "reading": "‘空く’의 ‘あく’와 ‘すく’처럼 읽기가 다르면 따로 등록할 수 있어요.",
+            "reading": "‘ひら（く）’처럼 괄호를 쓸 수 있어요. ‘空く’의 ‘あく’와 ‘すく’처럼 읽기가 다르면 따로 등록할 수 있어요.",
             "broadcast_records": "같은 단어를 여러 방송에 연결하려면 Ctrl(Windows) 또는 Command(Mac)를 누르고 선택하세요.",
         }
 
@@ -80,14 +80,18 @@ class KanjiForm(StudyForm):
         reading = self.cleaned_data.get("reading")
         if not word or not reading:
             return KanjiWord.objects.none()
+        key = word_reading_key(reading)
         matches = KanjiWord.objects.filter(word=word)
         if self.instance.pk:
             matches = matches.exclude(pk=self.instance.pk)
-            if (word, reading) == (self.initial.get("word"), self.initial.get("reading")):
+            original_key = word_reading_key(self.initial.get("reading", ""))
+            if (word, key) == (self.initial.get("word"), original_key):
                 # Records allowed by earlier versions can still keep their meanings.
                 return matches.filter(reading=reading, meaning=self.cleaned_data.get("meaning"))
-        reading_display = display_reading(reading)
-        duplicate_ids = [entry.pk for entry in matches.only("reading") if entry.reading_display == reading_display]
+        duplicate_ids = [
+            pk for pk, saved_reading in matches.values_list("pk", "reading")
+            if word_reading_key(saved_reading) == key
+        ]
         return matches.filter(pk__in=duplicate_ids)
 
     def clean(self):

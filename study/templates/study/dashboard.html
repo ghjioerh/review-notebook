@@ -40,7 +40,7 @@
   {% if recent %}
     <ul class="entry-list">
       {% for entry_section, entry in recent %}
-        {% include 'study/entry_row.html' with entry_section=entry_section entry=entry only %}
+        {% include 'study/entry_row.html' with entry_section=entry_section entry=entry show_word_preview=True only %}
       {% endfor %}
     </ul>
   {% else %}
